@@ -3,6 +3,7 @@
 #define UCAVX_COMPILE
 #include "ucavx.h"
 #include <math.h>
+#include <string.h>
 
 #define DISTANCE_FORMULA_AVX_IMPL(maybe_num_avx_bits, num_avx_bits, type, maybe_type_short, type_short) \
     const size_t types_per_vector_register = (num_avx_bits/8)/sizeof(type); \
@@ -113,14 +114,7 @@ void arrayd_print(size_t len, const double* in) {
 
 int arrayd_eq(size_t len, const double* v1, const double* v2)
 {
-    for (size_t i = 0; i < len; i++)
-    {
-        if (v1[i] != v2[i])
-        {
-            return 0;
-        }
-    }
-    return 1;
+    return memcmp(v1, v2, sizeof(double) * len) == 0;
 }
 
 // ucavx design:
