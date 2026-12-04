@@ -18,18 +18,18 @@
     } \
     for (size_t i = 0; i < vector_operations; i++) { \
         /* declare vector registers and fill with chunk */ \
-        __m##num_avx_bits##maybe_type_short vr_vecx_i; \
-        __m##num_avx_bits##maybe_type_short vr_vecy_i; \
-        __m##num_avx_bits##maybe_type_short vr_vecz_i; \
+        __m##num_avx_bits##maybe_type_short vr_arrayx_i; \
+        __m##num_avx_bits##maybe_type_short vr_arrayy_i; \
+        __m##num_avx_bits##maybe_type_short vr_arrayz_i; \
         for (size_t j = 0; j < types_per_vector_register; j++) { \
-            vr_vecx_i[j] = vecx[i * types_per_vector_register + j]; \
-            vr_vecy_i[j] = vecy[i * types_per_vector_register + j]; \
-            vr_vecz_i[j] = vecz[i * types_per_vector_register + j]; \
+            vr_arrayx_i[j] = arrayx[i * types_per_vector_register + j]; \
+            vr_arrayy_i[j] = arrayy[i * types_per_vector_register + j]; \
+            vr_arrayz_i[j] = arrayz[i * types_per_vector_register + j]; \
         } \
         /* run operations */ \
-        __m##num_avx_bits##maybe_type_short vr_xdiff = _mm##maybe_num_avx_bits##_sub_p##type_short(vr_vecx_i, dupx); \
-        __m##num_avx_bits##maybe_type_short vr_ydiff = _mm##maybe_num_avx_bits##_sub_p##type_short(vr_vecy_i, dupy); \
-        __m##num_avx_bits##maybe_type_short vr_zdiff = _mm##maybe_num_avx_bits##_sub_p##type_short(vr_vecz_i, dupz); \
+        __m##num_avx_bits##maybe_type_short vr_xdiff = _mm##maybe_num_avx_bits##_sub_p##type_short(vr_arrayx_i, dupx); \
+        __m##num_avx_bits##maybe_type_short vr_ydiff = _mm##maybe_num_avx_bits##_sub_p##type_short(vr_arrayy_i, dupy); \
+        __m##num_avx_bits##maybe_type_short vr_zdiff = _mm##maybe_num_avx_bits##_sub_p##type_short(vr_arrayz_i, dupz); \
         __m##num_avx_bits##maybe_type_short vr_xdiffsquare = _mm##maybe_num_avx_bits##_mul_p##type_short(vr_xdiff, vr_xdiff); \
         __m##num_avx_bits##maybe_type_short vr_ydiffsquare = _mm##maybe_num_avx_bits##_mul_p##type_short(vr_ydiff, vr_ydiff); \
         __m##num_avx_bits##maybe_type_short vr_zdiffsquare = _mm##maybe_num_avx_bits##_mul_p##type_short(vr_zdiff, vr_zdiff); \
@@ -44,65 +44,65 @@
     const size_t leftover = len % types_per_vector_register; \
     const size_t leftover_section_start = len - leftover; \
     for (size_t i = leftover_section_start; i < len; i++) { \
-        type xdiff = vecx[i] - x; \
-        type ydiff = vecy[i] - y; \
-        type zdiff = vecz[i] - z; \
+        type xdiff = arrayx[i] - x; \
+        type ydiff = arrayy[i] - y; \
+        type zdiff = arrayz[i] - z; \
         dst[i] = sqrt((xdiff * xdiff) + (ydiff * ydiff) + (zdiff * zdiff)); \
     } do {} while(0)
 
-void distance_formula_scalard(size_t len, double* dst, double* vecx, double* vecy, double* vecz, double x, double y, double z)
+void distance_formula_scalard(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z)
 {
     for (size_t i = 0; i < len; i++)
     {
-        double xdiff = vecx[i] - x;
-        double ydiff = vecy[i] - y;
-        double zdiff = vecz[i] - z;
+        double xdiff = arrayx[i] - x;
+        double ydiff = arrayy[i] - y;
+        double zdiff = arrayz[i] - z;
         dst[i] = sqrt((xdiff * xdiff) + (ydiff * ydiff) + (zdiff * zdiff));
     }
 }
 
 __attribute__((target("avx")))
-void distance_formula_avx128d(size_t len, double* dst, double* vecx, double* vecy, double* vecz, double x, double y, double z) {
+void distance_formula_avx128d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
     DISTANCE_FORMULA_AVX_IMPL(, 128, double, d, d);
 }
 
 __attribute__((target("avx2")))
-void distance_formula_avx256d(size_t len, double* dst, double* vecx, double* vecy, double* vecz, double x, double y, double z) {
+void distance_formula_avx256d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
     DISTANCE_FORMULA_AVX_IMPL(256, 256, double, d, d);
 }
 
 __attribute__((target("avx512f")))
-void distance_formula_avx512d(size_t len, double* dst, double* vecx, double* vecy, double* vecz, double x, double y, double z) {
+void distance_formula_avx512d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
     DISTANCE_FORMULA_AVX_IMPL(512, 512, double, d, d);
 }
 
-void distance_formula_scalarf(size_t len, float* dst, float* vecx, float* vecy, float* vecz, float x, float y, float z)
+void distance_formula_scalarf(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z)
 {
     for (size_t i = 0; i < len; i++)
     {
-        float xdiff = vecx[i] - x;
-        float ydiff = vecy[i] - y;
-        float zdiff = vecz[i] - z;
+        float xdiff = arrayx[i] - x;
+        float ydiff = arrayy[i] - y;
+        float zdiff = arrayz[i] - z;
         dst[i] = sqrt((xdiff * xdiff) + (ydiff * ydiff) + (zdiff * zdiff));
     }
 }
 
 __attribute__((target("avx")))
-void distance_formula_avx128f(size_t len, float* dst, float* vecx, float* vecy, float* vecz, float x, float y, float z) {
+void distance_formula_avx128f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
     DISTANCE_FORMULA_AVX_IMPL(, 128, float, , s);
 }
 
 __attribute__((target("avx2")))
-void distance_formula_avx256f(size_t len, float* dst, float* vecx, float* vecy, float* vecz, float x, float y, float z) {
+void distance_formula_avx256f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
     DISTANCE_FORMULA_AVX_IMPL(256, 256, float, , s);
 }
 
 __attribute__((target("avx512f")))
-void distance_formula_avx512f(size_t len, float* dst, float* vecx, float* vecy, float* vecz, float x, float y, float z) {
+void distance_formula_avx512f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
     DISTANCE_FORMULA_AVX_IMPL(512, 512, float, , s);
 }
 
-void vecd_print(size_t len, const double* in) {
+void arrayd_print(size_t len, const double* in) {
     printf("{");
     for (size_t i = 0; i < len; i++) {
         if (i > 0) { printf(", "); }
@@ -111,7 +111,7 @@ void vecd_print(size_t len, const double* in) {
     printf("}\n");
 }
 
-int vecd_eq(size_t len, const double* v1, const double* v2)
+int arrayd_eq(size_t len, const double* v1, const double* v2)
 {
     for (size_t i = 0; i < len; i++)
     {
@@ -142,39 +142,24 @@ int main() {
         double y = 2.0 * (double)i;
         double z = 3.0 * (double)i;
         double* dst1 = malloc(i * sizeof(double));
-        double* vecx1 = malloc(i * sizeof(double));
-        double* vecy1 = malloc(i * sizeof(double));
-        double* vecz1 = malloc(i * sizeof(double));
+        double* arrayx1 = malloc(i * sizeof(double));
+        double* arrayy1 = malloc(i * sizeof(double));
+        double* arrayz1 = malloc(i * sizeof(double));
         double* dst2 = malloc(i * sizeof(double));
-        double* vecx2 = malloc(i * sizeof(double));
-        double* vecy2 = malloc(i * sizeof(double));
-        double* vecz2 = malloc(i * sizeof(double));
+        double* arrayx2 = malloc(i * sizeof(double));
+        double* arrayy2 = malloc(i * sizeof(double));
+        double* arrayz2 = malloc(i * sizeof(double));
         for (size_t j = 0; j < i; j++) {
-            vecx1[j] = 1.0 + (double)j;
-            vecy1[j] = 2.0 * (double)j;
-            vecz1[j] = (1.0 + (double)j) * (double)j;
-            vecx2[j] = vecx1[j];
-            vecy2[j] = vecy1[j];
-            vecz2[j] = vecz1[j];
+            arrayx1[j] = 1.0 + (double)j;
+            arrayy1[j] = 2.0 * (double)j;
+            arrayz1[j] = (1.0 + (double)j) * (double)j;
+            arrayx2[j] = arrayx1[j];
+            arrayy2[j] = arrayy1[j];
+            arrayz2[j] = arrayz1[j];
         }
-        //printf("---%zu", i);
-        //printf("\na1:  ");
-        //vecd_print(a1, i);
-        //printf("\nb1:  ");
-        //vecd_print(b1, i);
-        //ucavx256_add_d_arblen(dst1, a1, b1, i);
-        distance_formula_scalard(i, dst1, vecx1, vecy1, vecz1, x, y, z);
-        //printf("\ndst256_add_d:");
-        //vecd_print(dst1, i);
-        //printf("\na2:  ");
-        //vecd_print(a2, i);
-        //printf("\nb2:  ");
-        //vecd_print(b2, i);
-        //ucavx128_add_d_arblen(dst2, a2, b2, i);
-        distance_formula_avx256d(i, dst2, vecx2, vecy2, vecz2, x, y, z);
-        //printf("\ndst128_add_d:");
-        //vecd_print(dst2, i);
-        if (!vecd_eq(i, dst1, dst2))
+        distance_formula_scalard(i, dst1, arrayx1, arrayy1, arrayz1, x, y, z);
+        distance_formula_avx256d(i, dst2, arrayx2, arrayy2, arrayz2, x, y, z);
+        if (!arrayd_eq(i, dst1, dst2))
         {
             printf("UNEXPECTEDLY NOT EQUAL\n");
             return 1;
