@@ -5,7 +5,7 @@
 #include <math.h>
 #include <string.h>
 
-#define DISTANCE_FORMULA_AVX_IMPL(maybe_num_avx_bits, num_avx_bits, type, maybe_type_short, type_short) \
+#define DISTANCE_FORMULA_3D_AVX_IMPL(maybe_num_avx_bits, num_avx_bits, type, maybe_type_short, type_short) \
     const size_t types_per_vector_register = (num_avx_bits/8)/sizeof(type); \
     const size_t vector_operations = len / types_per_vector_register; \
     /* fill x, y, z duplicated into each packed section of vector register */ \
@@ -51,7 +51,7 @@
         dst[i] = sqrt((xdiff * xdiff) + (ydiff * ydiff) + (zdiff * zdiff)); \
     } do {} while(0)
 
-void distance_formula_scalard(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z)
+void distance_formula_3d_scalard(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z)
 {
     for (size_t i = 0; i < len; i++)
     {
@@ -63,21 +63,21 @@ void distance_formula_scalard(size_t len, double* dst, double* arrayx, double* a
 }
 
 __attribute__((target("avx")))
-void distance_formula_avx128d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
-    DISTANCE_FORMULA_AVX_IMPL(, 128, double, d, d);
+void distance_formula_3d_avx128d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
+    DISTANCE_FORMULA_3D_AVX_IMPL(, 128, double, d, d);
 }
 
 __attribute__((target("avx2")))
-void distance_formula_avx256d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
-    DISTANCE_FORMULA_AVX_IMPL(256, 256, double, d, d);
+void distance_formula_3d_avx256d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
+    DISTANCE_FORMULA_3D_AVX_IMPL(256, 256, double, d, d);
 }
 
 __attribute__((target("avx512f")))
-void distance_formula_avx512d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
-    DISTANCE_FORMULA_AVX_IMPL(512, 512, double, d, d);
+void distance_formula_3d_avx512d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
+    DISTANCE_FORMULA_3D_AVX_IMPL(512, 512, double, d, d);
 }
 
-void distance_formula_scalarf(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z)
+void distance_formula_3d_scalarf(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z)
 {
     for (size_t i = 0; i < len; i++)
     {
@@ -89,18 +89,18 @@ void distance_formula_scalarf(size_t len, float* dst, float* arrayx, float* arra
 }
 
 __attribute__((target("avx")))
-void distance_formula_avx128f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
-    DISTANCE_FORMULA_AVX_IMPL(, 128, float, , s);
+void distance_formula_3d_avx128f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
+    DISTANCE_FORMULA_3D_AVX_IMPL(, 128, float, , s);
 }
 
 __attribute__((target("avx2")))
-void distance_formula_avx256f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
-    DISTANCE_FORMULA_AVX_IMPL(256, 256, float, , s);
+void distance_formula_3d_avx256f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
+    DISTANCE_FORMULA_3D_AVX_IMPL(256, 256, float, , s);
 }
 
 __attribute__((target("avx512f")))
-void distance_formula_avx512f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
-    DISTANCE_FORMULA_AVX_IMPL(512, 512, float, , s);
+void distance_formula_3d_avx512f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
+    DISTANCE_FORMULA_3D_AVX_IMPL(512, 512, float, , s);
 }
 
 void arrayd_print(size_t len, const double* in) {
@@ -146,8 +146,8 @@ int main() {
             arrayy[j] = 2.0 * (double)j;
             arrayz[j] = (0.0 + (double)j) * (double)j;
         }
-        distance_formula_scalard(i, dst1, arrayx, arrayy, arrayz, x, y, z);
-        distance_formula_avx256d(i, dst2, arrayx, arrayy, arrayz, x, y, z);
+        distance_formula_3d_scalard(i, dst1, arrayx, arrayy, arrayz, x, y, z);
+        distance_formula_3d_avx256d(i, dst2, arrayx, arrayy, arrayz, x, y, z);
         if (!arrayd_biteq(i, dst1, dst2))
         {
             printf("UNEXPECTEDLY NOT EQUAL\n");
