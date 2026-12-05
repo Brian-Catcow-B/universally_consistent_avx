@@ -112,7 +112,7 @@ void arrayd_print(size_t len, const double* in) {
     printf("}\n");
 }
 
-int arrayd_eq(size_t len, const double* v1, const double* v2)
+int arrayd_biteq(size_t len, const double* v1, const double* v2)
 {
     return memcmp(v1, v2, sizeof(double) * len) == 0;
 }
@@ -127,6 +127,7 @@ int arrayd_eq(size_t len, const double* v1, const double* v2)
 
 // // returns fnptr of the function that should be used (determined bitwise equivalent to fns[0], the scalar implementation)
 // fnptr ucavx_test_for_optimal_impl_d(fns, iters, len, num_array_params, num_scalar_params, generator_fn, void* generator_fn_data, call_dispatch_fn)
+// checks cpuid for avx capabilities
 
 // users can implement generator_fn, call_dispatch_fn, call ucavx_test_for_optimal_impl_d, and set the return value to some global variable for the function pointer to the ideal implementation of their avx accelerated functions (or scalar function if bad)
 
@@ -136,24 +137,18 @@ int main() {
         double y = 2.0 * (double)i;
         double z = 3.0 * (double)i;
         double* dst1 = malloc(i * sizeof(double));
-        double* arrayx1 = malloc(i * sizeof(double));
-        double* arrayy1 = malloc(i * sizeof(double));
-        double* arrayz1 = malloc(i * sizeof(double));
         double* dst2 = malloc(i * sizeof(double));
-        double* arrayx2 = malloc(i * sizeof(double));
-        double* arrayy2 = malloc(i * sizeof(double));
-        double* arrayz2 = malloc(i * sizeof(double));
+        double* arrayx = malloc(i * sizeof(double));
+        double* arrayy = malloc(i * sizeof(double));
+        double* arrayz = malloc(i * sizeof(double));
         for (size_t j = 0; j < i; j++) {
-            arrayx1[j] = 1.0 + (double)j;
-            arrayy1[j] = 2.0 * (double)j;
-            arrayz1[j] = (1.0 + (double)j) * (double)j;
-            arrayx2[j] = arrayx1[j];
-            arrayy2[j] = arrayy1[j];
-            arrayz2[j] = arrayz1[j];
+            arrayx[j] = 1.0 + (double)j;
+            arrayy[j] = 2.0 * (double)j;
+            arrayz[j] = (0.0 + (double)j) * (double)j;
         }
-        distance_formula_scalard(i, dst1, arrayx1, arrayy1, arrayz1, x, y, z);
-        distance_formula_avx256d(i, dst2, arrayx2, arrayy2, arrayz2, x, y, z);
-        if (!arrayd_eq(i, dst1, dst2))
+        distance_formula_scalard(i, dst1, arrayx, arrayy, arrayz, x, y, z);
+        distance_formula_avx256d(i, dst2, arrayx, arrayy, arrayz, x, y, z);
+        if (!arrayd_biteq(i, dst1, dst2))
         {
             printf("UNEXPECTEDLY NOT EQUAL\n");
             return 1;
