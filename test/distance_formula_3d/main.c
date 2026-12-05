@@ -4,6 +4,7 @@
 #include "ucavx.h"
 #include <math.h>
 #include <string.h>
+#include <assert.h>
 
 #define DISTANCE_FORMULA_3D_AVX_IMPL(maybe_num_avx_bits, num_avx_bits, type, maybe_type_short, type_short) \
     const size_t types_per_vector_register = (num_avx_bits/8)/sizeof(type); \
@@ -131,7 +132,19 @@ int arrayd_biteq(size_t len, const double* v1, const double* v2)
 
 // users can implement generator_fn, call_dispatch_fn, call ucavx_test_for_optimal_impl_d, and set the return value to some global variable for the function pointer to the ideal implementation of their avx accelerated functions (or scalar function if bad)
 
+typedef void (*Distance_Formula_3d_Fn)(size_t, double*, double*, double*, double, double, double);
+
+void dispatch_fn_d(void* svfn, size_t lenarray, double* dstarrayd, size_t argcarrayd, double** argvarrayd, size_t argcscalard, double* argvscalard)
+{
+    Distance_Formula_3d_Fn df3dfn = (Distance_Formula_3d_Fn)svfn;
+    assert(argcarrayd == 3);
+    assert(argcscalard == 3);
+    df3dfn(lenarray, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalard[0], argvscalard[1], argvscalard[2]);
+}
+
 int main() {
+    static void* fns_d[4] = {distance_formula_3d_scalard, distance_formula_3d_avx128d, distance_formula_3d_avx256d, distance_formula_3d_avx512d};
+    //ucavx_find_optimal_fn_d(fns_d, 
     for (size_t i = 1; i < 100; i++) {
         double x = (double)i;
         double y = 2.0 * (double)i;
