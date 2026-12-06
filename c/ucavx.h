@@ -59,6 +59,49 @@
 #define UCAVX_ULTRA_DEBUG_PRINT(str, ...)
 #endif
 
+#ifndef UCAVX_ALLOC_SIZE
+#endif
+
+#ifndef UCAVX_ALLOC
+#include <stdlib.h>
+#define UCAVX_ALLOC(len) malloc(len)
+#endif
+
+#ifndef UCAVX_NO_REALLOC
+#ifndef UCAVX_REALLOC
+#include <stdlib.h>
+#define UCAVX_REALLOC(ptr, newlen) realloc(ptr, newlen)
+#endif
+#endif
+
+#ifndef UCAVX_FREE
+#include <stdlib.h>
+#define UCAVX_FREE(ptr) free(ptr)
+#endif
+
+// INTERNAL HELPER FUNCTIONS
+
+__attribute__((always_inline)) static inline void* ucavx_internalhelper_alloc(size_t len) {
+    return UCAVX_ALLOC(len);
+}
+__attribute__((always_inline)) static inline void* ucavx_internalhelper_realloc(void* mem,
+        size_t
+#ifdef UCAVX_NO_REALLOC
+        oldlen
+#endif
+        , size_t newlen) {
+#ifndef UCAVX_NO_REALLOC
+    return UCAVX_REALLOC(mem, newlen);
+#else
+    void* newmem = UCAVX_ALLOC(newlen);
+    memmove(newmem, mem, oldlen);
+    UCAVX_FREE(mem);
+    return newmem;
+#endif
+}
+__attribute__((always_inline)) static inline void ucavx_internalhelper_free(void* mem) {
+    UCAVX_FREE(mem);
+}
 
 // fn-like macros start
 
@@ -66,7 +109,7 @@
 
 // TYPES
 
-enum UCAVX_Scalar_Vector_Indeces {
+enum UCAVX_Scalar_Vector_Index {
     UCAVX_SVI_SCALAR = 0,
     UCAVX_SVI_AVX128 = 1,
     UCAVX_SVI_AVX256 = 2,
@@ -83,11 +126,12 @@ typedef struct UCAVX_Generated_Data_D (*UCAVX_Generator_Fn_D)(size_t iteridx, si
 // FUNCTIONS
 
 // return - index of svfns that is optimal.
-// svfns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Indeces.
+// svfns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index.
 // dispatchfn - dispatch function; casts the given function ptr to whatever signature each svfns function has and calls it with the given parameters.
-UCAVX_INLINE int ucavx_find_optimal_fn_d(void* svfns[4], UCAVX_Dispatch_Fn_D dispatchfn, size_t numiters, UCAVX_Generator_Fn_D generatorfn, void* generatordata)
+UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[4], UCAVX_Dispatch_Fn_D dispatchfn, size_t numiters, UCAVX_Generator_Fn_D generatorfn, void* generatordata)
 #ifdef UCAVX_COMPILE
 {
+
 }
 #else
 ;
