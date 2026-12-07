@@ -50,6 +50,7 @@
 #endif // UCAVX_INLINE
 
 #include <stdint.h>
+#include <string.h>
 #include <immintrin.h>
 
 #ifdef UCAVX_ULTRA_DEBUG
@@ -60,6 +61,7 @@
 #endif
 
 #ifndef UCAVX_ALLOC_SIZE
+#define UCAVX_ALLOC_SIZE 4096
 #endif
 
 #ifndef UCAVX_ALLOC
@@ -103,6 +105,27 @@ __attribute__((always_inline)) static inline void ucavx_internalhelper_free(void
     UCAVX_FREE(mem);
 }
 
+#ifdef UCAVX_COMPILE
+#if defined(_MSC_VER)
+#include <intrin.h>
+#else // defined(__GNUC__) || defined(__clang__)
+#include <cpuid.h>
+#endif
+#endif
+
+__attribute__((always_inline)) static inline void ucavx_internalhelper_run_cpuid(uint32_t leaf, uint32_t subleaf, uint32_t* eax, uint32_t* ebx, uint32_t* ecx, uint32_t* edx) {
+#if defined(_MSC_VER)
+    int info[4];
+    __cpuidex(info, leaf, subleaf);
+    *eax = info[0];
+    *ebx = info[1];
+    *ecx = info[2];
+    *edx = info[3];
+#else // defined(__GNUC__) || defined(__clang__)
+    __cpuid_count(leaf, subleaf, *eax, *ebx, *ecx, *edx);
+#endif
+}
+
 // fn-like macros start
 
 // fn-like macros end
@@ -115,6 +138,22 @@ enum UCAVX_Scalar_Vector_Index {
     UCAVX_SVI_AVX256 = 2,
     UCAVX_SVI_AVX512 = 3,
 };
+enum UCAVX_512_Flags {
+    UCAVX_512FLAGS_NONE = 0,
+    UCAVX_512FLAGS_F = 1u << 0,
+    UCAVX_512FLAGS_DQ = 1u << 1,
+    UCAVX_512FLAGS_CD = 1u << 2,
+    UCAVX_512FLAGS_BW = 1u << 3,
+    UCAVX_512FLAGS_VL = 1u << 4,
+};
+enum UCAVX_Find_Optimal_Error {
+    // syserr
+    UCAVX_FOE_BAD_ALLOC = -10000,
+
+    // other
+    UCAVX_FOE_GENERATOR_EOD_MISALIGNS_ARRAYS = -20000,
+    UCAVX_FOE_GENERATOR_EOD_ON_SCALAR,
+};
 
 struct UCAVX_Generated_Data_D {
     double data;
@@ -125,13 +164,196 @@ typedef struct UCAVX_Generated_Data_D (*UCAVX_Generator_Fn_D)(size_t iteridx, si
 
 // FUNCTIONS
 
-// return - index of svfns that is optimal.
-// svfns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index.
-// dispatchfn - dispatch function; casts the given function ptr to whatever signature each svfns function has and calls it with the given parameters.
-UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[4], UCAVX_Dispatch_Fn_D dispatchfn, size_t numiters, UCAVX_Generator_Fn_D generatorfn, void* generatordata)
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((target("xsave")))
+#endif
+UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(enum UCAVX_512_Flags* optional512flagsout)
 #ifdef UCAVX_COMPILE
 {
+    enum UCAVX_Scalar_Vector_Index retval = UCAVX_SVI_SCALAR;
+    uint32_t eax = 0, ebx = 0, ecx = 0, edx = 0;
+    if (optional512flagsout) { *optional512flagsout = UCAVX_512FLAGS_NONE; }
+    // check avx (128)
+    ucavx_internalhelper_run_cpuid(0, 0, &eax, &ebx, &ecx, &edx);
+    if (eax < 1) {
+        // max supported leaf is not big enough to check avx
+        return retval;
+    }
+    ucavx_internalhelper_run_cpuid(1, 0, &eax, &ebx, &ecx, &edx);
+    if (!(ecx & (1u << 27))) {
+        // os doesn't support OSXSAVE
+        return retval;
+    }
+    if (!(ecx & (1u << 28))) {
+        // os doesn't support avx
+        return retval;
+    }
+    uint64_t xcr0 = _xgetbv(0);
+    if (!(xcr0 & (1u << 1))) {
+        // os doesn't save XMM
+        return retval;
+    }
+    if (!(xcr0 & (1u << 2))) {
+        // os doesn't save YMM
+        return retval;
+    }
+    // avx supported
+    retval = UCAVX_SVI_AVX128;
+    // check avx2 (256)
+    ucavx_internalhelper_run_cpuid(0, 0, &eax, &ebx, &ecx, &edx);
+    if (eax < 7)
+    {
+        // max supported leaf is not big enough to check avx2
+        return retval;
+    }
+    ucavx_internalhelper_run_cpuid(7, 0, &eax, &ebx, &ecx, &edx);
+    if (!(ebx & (1u << 5))) {
+        // avx2 not supported
+        return retval;
+    }
+    // avx2 supported
+    retval = UCAVX_SVI_AVX256;
+    // check avx512f (512)
+    if (!(xcr0 & (1u << 5))) {
+        // no opmask k0-k7
+        return retval;
+    }
+    if (!(xcr0 & (1u << 6))) {
+        // no ZMM_Hi256
+        return retval;
+    }
+    if (!(xcr0 & (1u << 7))) {
+        // no Hi16_ZMM
+        return retval;
+    }
+    if (!(ebx & (1u << 16))) {
+        // no 512 Foundation
+        return retval;
+    }
+    retval = UCAVX_SVI_AVX512;
+    if (optional512flagsout) {
+        *optional512flagsout |= UCAVX_512FLAGS_F;
+        if ((ebx & (1u << 17))) {
+            // double and quadword
+            *optional512flagsout |= UCAVX_512FLAGS_DQ;
+        }
+        if ((ebx & (1u << 28))) {
+            // conflict detection
+            *optional512flagsout |= UCAVX_512FLAGS_CD;
+        }
+        if ((ebx & (1u << 30))) {
+            // byte and word
+            *optional512flagsout |= UCAVX_512FLAGS_BW;
+        }
+        if ((ebx & (1u << 31))) {
+            // vector length
+            *optional512flagsout |= UCAVX_512FLAGS_VL;
+        }
+    }
+    return retval;
+}
+#else
+;
+#endif
 
+// return - index of svfns that is optimal or a negative number on error according to enum UCAVX_Find_Optimal_Error.
+// svfns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index.
+// dispatchfn - dispatch function; casts the given function ptr to whatever signature each svfns function has and calls it with the given parameters.
+UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[4], UCAVX_Dispatch_Fn_D dispatchfn, size_t numarrays, size_t numscalars, size_t numiters, UCAVX_Generator_Fn_D generatorfn, void* generatordata)
+#ifdef UCAVX_COMPILE
+{
+    enum UCAVX_Scalar_Vector_Index highestcap = ucavx_cpuid_highest_avx_capability(NULL); // TODO: figure out how to pass 512 flags properly
+    if (highestcap == UCAVX_SVI_SCALAR) {
+        return UCAVX_SVI_SCALAR;
+    }
+
+    size_t i;
+    size_t paramidx;
+    struct UCAVX_Generated_Data_D gendata;
+    enum UCAVX_Scalar_Vector_Index retval;
+    size_t currentallocsize = UCAVX_ALLOC_SIZE;
+    double** argvarrayd = ucavx_internalhelper_alloc((numarrays + 1) * sizeof(double*));
+    if (argvarrayd == NULL) {
+        retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
+        goto cleanup;
+    }
+    double* argvscalard = NULL;
+    argvscalard = ucavx_internalhelper_alloc((numscalars + 1) * sizeof(double*));
+    if (argvscalard == NULL) {
+        retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
+        goto cleanup;
+    }
+    double* dstscalar = NULL;
+    double* dstother = NULL;
+    for (i = 0; i < numarrays + 1; i++) { argvarrayd[i] = NULL; }
+    size_t iter = 0;
+    int isarraysizedetermined = 0;
+    size_t determinedarraysize;
+    for (paramidx = 0; paramidx < numarrays; paramidx++) {
+        argvarrayd[paramidx] = ucavx_internalhelper_alloc(sizeof(double) * currentallocsize);
+        if (argvarrayd[paramidx] == NULL) {
+            retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
+            goto cleanup;
+        }
+        size_t arrayidx = 0;
+        while (1) {
+            gendata = generatorfn(iter, arrayidx, paramidx, 1, generatordata);
+            if (gendata.isendofdata) {
+                if (isarraysizedetermined && determinedarraysize != arrayidx) {
+                    retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_GENERATOR_EOD_MISALIGNS_ARRAYS;
+                    goto cleanup;
+                }
+                isarraysizedetermined = 1;
+                determinedarraysize = arrayidx;
+                break;
+            }
+            if (arrayidx > currentallocsize) {
+                size_t nextallocsize = 2 * currentallocsize;
+                argvarrayd[paramidx] = ucavx_internalhelper_realloc(argvarrayd[paramidx], currentallocsize, nextallocsize);
+                if (argvarrayd[paramidx] == NULL) {
+                    retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
+                    goto cleanup;
+                }
+                currentallocsize = nextallocsize;
+            }
+            argvarrayd[paramidx][arrayidx] = gendata.data;
+            arrayidx++;
+        }
+    }
+    for (paramidx = 0; paramidx < numscalars; paramidx++) {
+        gendata = generatorfn(iter, 0, paramidx, 0, generatordata);
+        if (gendata.isendofdata) {
+            retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_GENERATOR_EOD_ON_SCALAR;
+            goto cleanup;
+        }
+        argvscalard[paramidx] = gendata.data;
+    }
+
+    dstscalar = ucavx_internalhelper_alloc(sizeof(double) * determinedarraysize);
+    if (dstscalar == NULL) {
+        retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
+        goto cleanup;
+    }
+    dispatchfn(svfns[(size_t)UCAVX_SVI_SCALAR], determinedarraysize, dstscalar, numarrays, argvarrayd, numscalars, argvscalard);
+    dstother = ucavx_internalhelper_alloc(sizeof(double) * determinedarraysize);
+    if (dstother == NULL) {
+        retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
+        goto cleanup;
+    }
+    for (i = (size_t)highestcap; i > (size_t)UCAVX_SVI_SCALAR; i--) {
+        dispatchfn(svfns[i], determinedarraysize, dstother, numarrays, argvarrayd, numscalars, argvscalard);
+        if (memcmp(dstscalar, dstother, sizeof(double) * determinedarraysize) == 0) {
+            retval = (enum UCAVX_Scalar_Vector_Index)i;
+            break;
+        }
+    }
+cleanup:
+    for (i = 0; i < numarrays + 1; i++) { ucavx_internalhelper_free(argvarrayd[i]); }
+    ucavx_internalhelper_free(argvarrayd);
+    ucavx_internalhelper_free(argvscalard);
+    ucavx_internalhelper_free(dstscalar);
+    ucavx_internalhelper_free(dstother);
+    return retval;
 }
 #else
 ;

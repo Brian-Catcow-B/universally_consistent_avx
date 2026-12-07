@@ -132,14 +132,14 @@ int arrayd_biteq(size_t len, const double* v1, const double* v2)
 
 // users can implement generator_fn, call_dispatch_fn, call ucavx_test_for_optimal_impl_d, and set the return value to some global variable for the function pointer to the ideal implementation of their avx accelerated functions (or scalar function if bad)
 
-typedef void (*Distance_Formula_3d_Fn)(size_t, double*, double*, double*, double, double, double);
+typedef void (*Distance_Formula_3d_Fn)(size_t, double*, double*, double*, double*, double, double, double);
 
 void dispatch_fn_d(void* svfn, size_t lenarray, double* dstarrayd, size_t argcarrayd, double** argvarrayd, size_t argcscalard, double* argvscalard)
 {
     Distance_Formula_3d_Fn df3dfn = (Distance_Formula_3d_Fn)svfn;
     assert(argcarrayd == 3);
     assert(argcscalard == 3);
-    df3dfn(lenarray, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalard[0], argvscalard[1], argvscalard[2]);
+    df3dfn(lenarray, dstarrayd, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalard[0], argvscalard[1], argvscalard[2]);
 }
 
 #define EOD_ARRAY_IDX 4096
@@ -161,7 +161,7 @@ struct UCAVX_Generated_Data_D generator_fn_d(size_t iteridx, size_t arrayidx, si
 
 int main() {
     static void* fns_d[4] = {distance_formula_3d_scalard, distance_formula_3d_avx128d, distance_formula_3d_avx256d, distance_formula_3d_avx512d};
-    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 4, generator_fn_d, NULL);
+    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, 4, generator_fn_d, NULL);
     for (size_t i = 1; i < 100; i++) {
         double x = (double)i;
         double y = 2.0 * (double)i;
