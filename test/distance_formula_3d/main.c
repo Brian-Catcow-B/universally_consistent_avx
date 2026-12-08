@@ -130,15 +130,22 @@ void dispatch_fn_d(void* svfn, size_t lenarray, double* dstarrayd, size_t argcar
     df3dfn(lenarray, dstarrayd, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalard[0], argvscalard[1], argvscalard[2]);
 }
 
-#define EOD_ARRAY_IDX 100000
-struct UCAVX_Generated_Data_D generator_fn_d(size_t iteridx, size_t arrayidx, size_t paramidx, int isarrayparam, void* generatordata)
+struct Generator_Data {
+    size_t prev_arrayidx;
+};
+
+#define EOD_ARRAY_IDX 1000000
+struct UCAVX_Generated_Data_D generator_fn_d(size_t arrayidx, size_t paramidx, int isarrayparam, void* generatordata)
 {
+    struct Generator_Data* gd = (struct Generator_Data*)generatordata;
+    assert(arrayidx == 0 || gd->prev_arrayidx + 1 == arrayidx);
+    gd->prev_arrayidx = arrayidx;
     struct UCAVX_Generated_Data_D dataout;
     dataout.isendofdata = (arrayidx >= EOD_ARRAY_IDX);
     if (dataout.isendofdata) { return dataout; }
     if (isarrayparam)
     {
-        dataout.data = pow(-1.0, (double)iteridx) * ((double)(arrayidx + 3 * paramidx));
+        dataout.data = ((double)(arrayidx + 3 * paramidx));
     }
     else
     {
@@ -149,7 +156,23 @@ struct UCAVX_Generated_Data_D generator_fn_d(size_t iteridx, size_t arrayidx, si
 
 int main() {
     static void* fns_d[4] = {distance_formula_3d_scalard, distance_formula_3d_avx128d, distance_formula_3d_avx256d, distance_formula_3d_avx512d};
-    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, generator_fn_d, NULL, NULL);
-    printf("result: %d\n", idx);
+    struct Generator_Data gd = {0};
+    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, generator_fn_d, &gd, NULL);
+    switch (idx) {
+        case UCAVX_SVI_SCALAR:
+            printf("result: scalar implementation is best\n");
+            break;
+        case UCAVX_SVI_AVX128:
+            printf("result: avx128 implementation is best\n");
+            break;
+        case UCAVX_SVI_AVX256:
+            printf("result: avx256 implementation is best\n");
+            break;
+        case UCAVX_SVI_AVX512:
+            printf("result: avx512 implementation is best\n");
+            break;
+        default:
+            printf("error: %d\n", idx);
+    }
     return 0;
 }

@@ -156,7 +156,7 @@ struct UCAVX_Generated_Data_D {
     int isendofdata;
 };
 typedef void (*UCAVX_Dispatch_Fn_D)(void* svfn, size_t lenarray, double* dstarrayd, size_t argcarrayd, double** argvarrayd, size_t argcscalard, double* argvscalard);
-typedef struct UCAVX_Generated_Data_D (*UCAVX_Generator_Fn_D)(size_t iteridx, size_t arrayidx, size_t paramidx, int isarrayparam, void* generatordata);
+typedef struct UCAVX_Generated_Data_D (*UCAVX_Generator_Fn_D)(size_t arrayidx, size_t paramidx, int isarrayparam, void* generatordata);
 
 // FUNCTIONS
 
@@ -292,7 +292,6 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[
     double* dstscalar = NULL;
     double* dstother = NULL;
     for (i = 0; i < numarrays + 1; i++) { argvarrayd[i] = NULL; }
-    size_t iter = 0;
     int isarraysizedetermined = 0;
     size_t determinedarraysize;
     for (paramidx = 0; paramidx < numarrays; paramidx++) {
@@ -303,7 +302,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[
         }
         size_t arrayidx = 0;
         while (1) {
-            gendata = generatorfn(iter, arrayidx, paramidx, 1, generatordata);
+            gendata = generatorfn(arrayidx, paramidx, 1, generatordata);
             if (gendata.isendofdata) {
                 if (isarraysizedetermined && determinedarraysize != arrayidx) {
                     retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_GENERATOR_EOD_MISALIGNS_ARRAYS;
@@ -327,7 +326,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[
         }
     }
     for (paramidx = 0; paramidx < numscalars; paramidx++) {
-        gendata = generatorfn(iter, 0, paramidx, 0, generatordata);
+        gendata = generatorfn(0, paramidx, 0, generatordata);
         if (gendata.isendofdata) {
             retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_GENERATOR_EOD_ON_SCALAR;
             goto cleanup;
