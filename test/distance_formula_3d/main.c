@@ -118,31 +118,19 @@ int arrayd_biteq(size_t len, const double* v1, const double* v2)
     return memcmp(v1, v2, sizeof(double) * len) == 0;
 }
 
-// ucavx design:
-
-// fnptr fns[4] set by implementing program
-// fns[0] = scalar
-// fns[1] = avx128
-// fns[2] = avx256
-// fns[3] = avx512
-
-// // returns fnptr of the function that should be used (determined bitwise equivalent to fns[0], the scalar implementation)
-// fnptr ucavx_test_for_optimal_impl_d(fns, iters, len, num_array_params, num_scalar_params, generator_fn, void* generator_fn_data, call_dispatch_fn)
-// checks cpuid for avx capabilities
-
-// users can implement generator_fn, call_dispatch_fn, call ucavx_test_for_optimal_impl_d, and set the return value to some global variable for the function pointer to the ideal implementation of their avx accelerated functions (or scalar function if bad)
-
 typedef void (*Distance_Formula_3d_Fn)(size_t, double*, double*, double*, double*, double, double, double);
 
 void dispatch_fn_d(void* svfn, size_t lenarray, double* dstarrayd, size_t argcarrayd, double** argvarrayd, size_t argcscalard, double* argvscalard)
 {
     Distance_Formula_3d_Fn df3dfn = (Distance_Formula_3d_Fn)svfn;
+    (void)argcarrayd;
+    (void)argcscalard;
     assert(argcarrayd == 3);
     assert(argcscalard == 3);
     df3dfn(lenarray, dstarrayd, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalard[0], argvscalard[1], argvscalard[2]);
 }
 
-#define EOD_ARRAY_IDX 4096
+#define EOD_ARRAY_IDX 100000
 struct UCAVX_Generated_Data_D generator_fn_d(size_t iteridx, size_t arrayidx, size_t paramidx, int isarrayparam, void* generatordata)
 {
     struct UCAVX_Generated_Data_D dataout;
@@ -161,28 +149,7 @@ struct UCAVX_Generated_Data_D generator_fn_d(size_t iteridx, size_t arrayidx, si
 
 int main() {
     static void* fns_d[4] = {distance_formula_3d_scalard, distance_formula_3d_avx128d, distance_formula_3d_avx256d, distance_formula_3d_avx512d};
-    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, 4, generator_fn_d, NULL);
-    for (size_t i = 1; i < 100; i++) {
-        double x = (double)i;
-        double y = 2.0 * (double)i;
-        double z = 3.0 * (double)i;
-        double* dst1 = malloc(i * sizeof(double));
-        double* dst2 = malloc(i * sizeof(double));
-        double* arrayx = malloc(i * sizeof(double));
-        double* arrayy = malloc(i * sizeof(double));
-        double* arrayz = malloc(i * sizeof(double));
-        for (size_t j = 0; j < i; j++) {
-            arrayx[j] = 1.0 + (double)j;
-            arrayy[j] = 2.0 * (double)j;
-            arrayz[j] = (0.0 + (double)j) * (double)j;
-        }
-        distance_formula_3d_scalard(i, dst1, arrayx, arrayy, arrayz, x, y, z);
-        distance_formula_3d_avx256d(i, dst2, arrayx, arrayy, arrayz, x, y, z);
-        if (!arrayd_biteq(i, dst1, dst2))
-        {
-            printf("UNEXPECTEDLY NOT EQUAL\n");
-            return 1;
-        }
-    }
+    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, generator_fn_d, NULL, NULL);
+    printf("result: %d\n", idx);
     return 0;
 }

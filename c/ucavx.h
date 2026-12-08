@@ -86,13 +86,9 @@
 __attribute__((always_inline)) static inline void* ucavx_internalhelper_alloc(size_t len) {
     return UCAVX_ALLOC(len);
 }
-__attribute__((always_inline)) static inline void* ucavx_internalhelper_realloc(void* mem,
-        size_t
-#ifdef UCAVX_NO_REALLOC
-        oldlen
-#endif
-        , size_t newlen) {
+__attribute__((always_inline)) static inline void* ucavx_internalhelper_realloc(void* mem, size_t oldlen , size_t newlen) {
 #ifndef UCAVX_NO_REALLOC
+    (void)oldlen;
     return UCAVX_REALLOC(mem, newlen);
 #else
     void* newmem = UCAVX_ALLOC(newlen);
@@ -259,14 +255,24 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(e
 // return - index of svfns that is optimal or a negative number on error according to enum UCAVX_Find_Optimal_Error.
 // svfns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index.
 // dispatchfn - dispatch function; casts the given function ptr to whatever signature each svfns function has and calls it with the given parameters.
-UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[4], UCAVX_Dispatch_Fn_D dispatchfn, size_t numarrays, size_t numscalars, size_t numiters, UCAVX_Generator_Fn_D generatorfn, void* generatordata)
+UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[4], UCAVX_Dispatch_Fn_D dispatchfn, size_t numarrays, size_t numscalars, UCAVX_Generator_Fn_D generatorfn, void* generatordata, enum UCAVX_512_Flags* optional512flagsrequired)
 #ifdef UCAVX_COMPILE
 {
-    enum UCAVX_Scalar_Vector_Index highestcap = ucavx_cpuid_highest_avx_capability(NULL); // TODO: figure out how to pass 512 flags properly
+    enum UCAVX_512_Flags actual512flags;
+    enum UCAVX_Scalar_Vector_Index highestcap;
+    if (optional512flagsrequired) {
+        highestcap = ucavx_cpuid_highest_avx_capability(&actual512flags);
+        if (highestcap == UCAVX_SVI_AVX512 && ((actual512flags & (*optional512flagsrequired)) != actual512flags)) {
+            // at least one required 512 flag doesn't exist on this cpu
+            highestcap = UCAVX_SVI_AVX256;
+        }
+    }
+    else {
+        highestcap = ucavx_cpuid_highest_avx_capability(NULL);
+    }
     if (highestcap == UCAVX_SVI_SCALAR) {
         return UCAVX_SVI_SCALAR;
     }
-
     size_t i;
     size_t paramidx;
     struct UCAVX_Generated_Data_D gendata;
@@ -309,7 +315,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[
             }
             if (arrayidx > currentallocsize) {
                 size_t nextallocsize = 2 * currentallocsize;
-                argvarrayd[paramidx] = ucavx_internalhelper_realloc(argvarrayd[paramidx], currentallocsize, nextallocsize);
+                argvarrayd[paramidx] = ucavx_internalhelper_realloc(argvarrayd[paramidx], sizeof(double) * currentallocsize, sizeof(double) * nextallocsize);
                 if (argvarrayd[paramidx] == NULL) {
                     retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
                     goto cleanup;
