@@ -132,13 +132,13 @@ enum UCAVX_Scalar_Vector_Index {
     UCAVX_SVI_AVX512 = 3,
 };
 enum UCAVX_Find_Optimal_Error {
-    // syserr
+    // sys err
     UCAVX_FOE_BAD_ALLOC = -10000,
 
     // other
     UCAVX_FOE_GENERATOR_EOD_MISALIGNS_ARRAYS = -20000,
     UCAVX_FOE_GENERATOR_EOD_ON_SCALAR,
-    UCAVX_FOE_SVFN_INDEX_0_NULL,
+    UCAVX_FOE_SV_FNS_INDEX_0_NULL,
 };
 enum UCAVX_512_Flags {
     UCAVX_512FLAGS_NONE = 0,
@@ -187,7 +187,7 @@ UCAVX_INLINE const char* ucavx_str_from_find_optimal_error(enum UCAVX_Find_Optim
             return "generator: end of data misaligns arrays";
         case UCAVX_FOE_GENERATOR_EOD_ON_SCALAR:
             return "generator: end of data given on scalar";
-        case UCAVX_FOE_SVFN_INDEX_0_NULL:
+        case UCAVX_FOE_SV_FNS_INDEX_0_NULL:
             return "scalar vector functions: index 0 was given as NULL";
     }
     return "[UNKNOWN_VALUE]";
@@ -288,14 +288,19 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(e
 ;
 #endif
 
-// return - index of sv_fns that is optimal or a negative number on error according to enum UCAVX_Find_Optimal_Error.
-// sv_fns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index.
-// dispatch_fn - dispatch function; casts the given function ptr to whatever signature each sv_fns function has and calls it with the given parameters.
+// return - index of sv_fns that is optimal and consistent with the given scalar implementation according to enum UCAVX_Scalar_Vector_Index or a negative number on error according to enum UCAVX_Find_Optimal_Error.
+// sv_fns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index, each implementing the same functionality but with differing levels of avx utilized. Each index is nullable except index UCAVX_SVI_SCALAR (0).
+// dispatch_fn - dispatch function casts the given function ptr to whatever signature each sv_fns function has and calls it with the given parameters. See the typedef for UCAVX_Dispatch_Fn_D for more information.
+// num_arrays - the number of arrays of double necessary for a call to any index into sv_fns.
+// num_scalars - the number of scalars of double necessary for a call to any index into sv_fns.
+// generator_fn - generator function generates double values or indicates end of data according to the parameters given to it. See the typedef for UCAVX_Generator_Fn_D for more information.
+// generator_data - generator data is an optional void pointer that gets passed to generator_fn every time it's called.
+// optional_512_flags_required - avx512 has various feature flags (see enum UCAVX_512_Flags), so if sv_fns[UCAVX_SVI_AVX512] requires special flags (beyond Foundation), pass those flags in via this parameter. Otherwise, pass NULL. Note: The Foundation flag is required for avx512, so UCAVX_SVI_AVX512 will never be returned if the CPU doesn't have avx512f.
 UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns[4], UCAVX_Dispatch_Fn_D dispatch_fn, size_t num_arrays, size_t num_scalars, UCAVX_Generator_Fn_D generator_fn, void* generator_data, enum UCAVX_512_Flags* optional_512_flags_required)
 #ifdef UCAVX_COMPILE
 {
     if (sv_fns[0] == NULL) {
-        return (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_SVFN_INDEX_0_NULL;
+        return (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_SV_FNS_INDEX_0_NULL;
     }
     if (sv_fns[1] == NULL && sv_fns[2] == NULL && sv_fns[3] == NULL) {
         return UCAVX_SVI_SCALAR;
