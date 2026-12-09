@@ -264,22 +264,22 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(e
     }
     retval = UCAVX_SVI_AVX512;
     if (optional512flagsout) {
-        *optional512flagsout |= UCAVX_512FLAGS_F;
+        *(int*)optional512flagsout |= UCAVX_512FLAGS_F;
         if ((ebx & (1u << 17))) {
             // double and quadword
-            *optional512flagsout |= UCAVX_512FLAGS_DQ;
+            *(int*)optional512flagsout |= UCAVX_512FLAGS_DQ;
         }
         if ((ebx & (1u << 28))) {
             // conflict detection
-            *optional512flagsout |= UCAVX_512FLAGS_CD;
+            *(int*)optional512flagsout |= UCAVX_512FLAGS_CD;
         }
         if ((ebx & (1u << 30))) {
             // byte and word
-            *optional512flagsout |= UCAVX_512FLAGS_BW;
+            *(int*)optional512flagsout |= UCAVX_512FLAGS_BW;
         }
         if ((ebx & (1u << 31))) {
             // vector length
-            *optional512flagsout |= UCAVX_512FLAGS_VL;
+            *(int*)optional512flagsout |= UCAVX_512FLAGS_VL;
         }
     }
     return retval;
@@ -320,24 +320,24 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[
     struct UCAVX_Generated_Data_D gendata;
     enum UCAVX_Scalar_Vector_Index retval;
     size_t currentallocsize = UCAVX_ALLOC_SIZE;
-    double** argvarrayd = ucavx_internalhelper_alloc((numarrays + 1) * sizeof(double*));
+    double** argvarrayd = (double**)ucavx_internalhelper_alloc((numarrays + 1) * sizeof(double*));
+    double* argvscalard = NULL;
+    double* dstscalar = NULL;
+    double* dstother = NULL;
+    int isarraysizedetermined = 0;
     if (argvarrayd == NULL) {
         retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
         goto cleanup;
     }
-    double* argvscalard = NULL;
-    argvscalard = ucavx_internalhelper_alloc((numscalars + 1) * sizeof(double*));
+    argvscalard = (double*)ucavx_internalhelper_alloc((numscalars + 1) * sizeof(double*));
     if (argvscalard == NULL) {
         retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
         goto cleanup;
     }
-    double* dstscalar = NULL;
-    double* dstother = NULL;
     for (i = 0; i < numarrays + 1; i++) { argvarrayd[i] = NULL; }
-    int isarraysizedetermined = 0;
     size_t determinedarraysize;
     for (paramidx = 0; paramidx < numarrays; paramidx++) {
-        argvarrayd[paramidx] = ucavx_internalhelper_alloc(sizeof(double) * currentallocsize);
+        argvarrayd[paramidx] = (double*)ucavx_internalhelper_alloc(sizeof(double) * currentallocsize);
         if (argvarrayd[paramidx] == NULL) {
             retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
             goto cleanup;
@@ -361,7 +361,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[
                 } else {
                     nextallocsize = 2 * currentallocsize;
                 }
-                argvarrayd[paramidx] = ucavx_internalhelper_realloc(argvarrayd[paramidx], sizeof(double) * currentallocsize, sizeof(double) * nextallocsize);
+                argvarrayd[paramidx] = (double*)ucavx_internalhelper_realloc(argvarrayd[paramidx], sizeof(double) * currentallocsize, sizeof(double) * nextallocsize);
                 if (argvarrayd[paramidx] == NULL) {
                     retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
                     goto cleanup;
@@ -381,13 +381,13 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* svfns[
         argvscalard[paramidx] = gendata.data;
     }
 
-    dstscalar = ucavx_internalhelper_alloc(sizeof(double) * determinedarraysize);
+    dstscalar = (double*)ucavx_internalhelper_alloc(sizeof(double) * determinedarraysize);
     if (dstscalar == NULL) {
         retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
         goto cleanup;
     }
     dispatchfn(svfns[(size_t)UCAVX_SVI_SCALAR], determinedarraysize, dstscalar, numarrays, argvarrayd, numscalars, argvscalard);
-    dstother = ucavx_internalhelper_alloc(sizeof(double) * determinedarraysize);
+    dstother = (double*)ucavx_internalhelper_alloc(sizeof(double) * determinedarraysize);
     if (dstother == NULL) {
         retval = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
         goto cleanup;

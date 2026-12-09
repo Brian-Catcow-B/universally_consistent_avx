@@ -155,7 +155,7 @@ struct UCAVX_Generated_Data_D generator_fn_d(size_t arrayidx, size_t paramidx, i
 }
 
 int main() {
-    static void* fns_d[4] = {distance_formula_3d_scalard, distance_formula_3d_avx128d, distance_formula_3d_avx256d, distance_formula_3d_avx512d};
+    static void* fns_d[4] = {(void*)distance_formula_3d_scalard, (void*)distance_formula_3d_avx128d, (void*)distance_formula_3d_avx256d, (void*)distance_formula_3d_avx512d};
     struct Generator_Data gd = {0};
     enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, generator_fn_d, &gd, NULL);
     if (idx < 0) {
