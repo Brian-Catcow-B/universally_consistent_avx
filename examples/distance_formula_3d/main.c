@@ -134,7 +134,7 @@ struct Generator_Data {
     size_t prev_arrayidx;
 };
 
-#define EOD_ARRAY_IDX 1000000
+#define EOD_ARRAY_IDX 100000
 struct UCAVX_Generated_Data_D generator_fn_d(size_t arrayidx, size_t paramidx, int isarrayparam, void* generatordata)
 {
     struct Generator_Data* gd = (struct Generator_Data*)generatordata;
@@ -158,21 +158,10 @@ int main() {
     static void* fns_d[4] = {distance_formula_3d_scalard, distance_formula_3d_avx128d, distance_formula_3d_avx256d, distance_formula_3d_avx512d};
     struct Generator_Data gd = {0};
     enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, generator_fn_d, &gd, NULL);
-    switch (idx) {
-        case UCAVX_SVI_SCALAR:
-            printf("result: scalar implementation is best\n");
-            break;
-        case UCAVX_SVI_AVX128:
-            printf("result: avx128 implementation is best\n");
-            break;
-        case UCAVX_SVI_AVX256:
-            printf("result: avx256 implementation is best\n");
-            break;
-        case UCAVX_SVI_AVX512:
-            printf("result: avx512 implementation is best\n");
-            break;
-        default:
-            printf("error: %d\n", idx);
+    if (idx < 0) {
+        printf("error: %s\n", ucavx_str_from_find_optimal_error((enum UCAVX_Find_Optimal_Error)idx));
+        return 1;
     }
+    printf("%s\n", ucavx_str_from_scalar_vector_index(idx));
     return 0;
 }
