@@ -120,32 +120,32 @@ int arrayd_biteq(size_t len, const double* v1, const double* v2)
 
 typedef void (*Distance_Formula_3d_Fn)(size_t, double*, double*, double*, double*, double, double, double);
 
-void dispatch_fn_d(void* svfn, size_t lenarray, double* dstarrayd, size_t argcarrayd, double** argvarrayd, size_t argcscalard, double* argvscalard)
+void dispatch_fn_d(void* sv_fn, size_t len_array, double* dst_array_d, size_t argc_array_d, double** argvarrayd, size_t argc_scalar_d, double* argvscalard)
 {
-    Distance_Formula_3d_Fn df3dfn = (Distance_Formula_3d_Fn)svfn;
-    (void)argcarrayd;
-    (void)argcscalard;
-    assert(argcarrayd == 3);
-    assert(argcscalard == 3);
-    df3dfn(lenarray, dstarrayd, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalard[0], argvscalard[1], argvscalard[2]);
+    Distance_Formula_3d_Fn df3dfn = (Distance_Formula_3d_Fn)sv_fn;
+    (void)argc_array_d;
+    (void)argc_scalar_d;
+    assert(argc_array_d == 3);
+    assert(argc_scalar_d == 3);
+    df3dfn(len_array, dst_array_d, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalard[0], argvscalard[1], argvscalard[2]);
 }
 
 struct Generator_Data {
-    size_t prev_arrayidx;
+    size_t prev_array_idx;
 };
 
 #define EOD_ARRAY_IDX 100000
-struct UCAVX_Generated_Data_D generator_fn_d(size_t arrayidx, size_t paramidx, int isarrayparam, void* generatordata)
+struct UCAVX_Generated_Data_D generator_fn_d(size_t array_idx, size_t param_idx, int is_array_param, void* generator_data)
 {
-    struct Generator_Data* gd = (struct Generator_Data*)generatordata;
-    assert(arrayidx == 0 || gd->prev_arrayidx + 1 == arrayidx);
-    gd->prev_arrayidx = arrayidx;
+    struct Generator_Data* gd = (struct Generator_Data*)generator_data;
+    assert(array_idx == 0 || gd->prev_array_idx + 1 == array_idx);
+    gd->prev_array_idx = array_idx;
     struct UCAVX_Generated_Data_D dataout;
-    dataout.isendofdata = (arrayidx >= EOD_ARRAY_IDX);
-    if (dataout.isendofdata) { return dataout; }
-    if (isarrayparam)
+    dataout.is_end_of_data = (array_idx >= EOD_ARRAY_IDX);
+    if (dataout.is_end_of_data) { return dataout; }
+    if (is_array_param)
     {
-        dataout.data = ((double)(arrayidx + 3 * paramidx));
+        dataout.data = ((double)(array_idx + 3 * param_idx));
     }
     else
     {
