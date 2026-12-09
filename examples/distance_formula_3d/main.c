@@ -52,7 +52,7 @@
         dst[i] = sqrt((xdiff * xdiff) + (ydiff * ydiff) + (zdiff * zdiff)); \
     } do {} while(0)
 
-void distance_formula_3d_scalard(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z)
+void distance_formula_3d_scalard(size_t len, double* dst, const double* arrayx, const double* arrayy, const double* arrayz, double x, double y, double z)
 {
     for (size_t i = 0; i < len; i++)
     {
@@ -64,21 +64,21 @@ void distance_formula_3d_scalard(size_t len, double* dst, double* arrayx, double
 }
 
 __attribute__((target("avx")))
-void distance_formula_3d_avx128d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
+void distance_formula_3d_avx128d(size_t len, double* dst, const double* arrayx, const double* arrayy, const double* arrayz, double x, double y, double z) {
     DISTANCE_FORMULA_3D_AVX_IMPL(, 128, double, d, d);
 }
 
 __attribute__((target("avx2")))
-void distance_formula_3d_avx256d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
+void distance_formula_3d_avx256d(size_t len, double* dst, const double* arrayx, const double* arrayy, const double* arrayz, double x, double y, double z) {
     DISTANCE_FORMULA_3D_AVX_IMPL(256, 256, double, d, d);
 }
 
 __attribute__((target("avx512f")))
-void distance_formula_3d_avx512d(size_t len, double* dst, double* arrayx, double* arrayy, double* arrayz, double x, double y, double z) {
+void distance_formula_3d_avx512d(size_t len, double* dst, const double* arrayx, const double* arrayy, const double* arrayz, double x, double y, double z) {
     DISTANCE_FORMULA_3D_AVX_IMPL(512, 512, double, d, d);
 }
 
-void distance_formula_3d_scalarf(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z)
+void distance_formula_3d_scalarf(size_t len, float* dst, const float* arrayx, const float* arrayy, const float* arrayz, float x, float y, float z)
 {
     for (size_t i = 0; i < len; i++)
     {
@@ -90,17 +90,17 @@ void distance_formula_3d_scalarf(size_t len, float* dst, float* arrayx, float* a
 }
 
 __attribute__((target("avx")))
-void distance_formula_3d_avx128f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
+void distance_formula_3d_avx128f(size_t len, float* dst, const float* arrayx, const float* arrayy, const float* arrayz, float x, float y, float z) {
     DISTANCE_FORMULA_3D_AVX_IMPL(, 128, float, , s);
 }
 
 __attribute__((target("avx2")))
-void distance_formula_3d_avx256f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
+void distance_formula_3d_avx256f(size_t len, float* dst, const float* arrayx, const float* arrayy, const float* arrayz, float x, float y, float z) {
     DISTANCE_FORMULA_3D_AVX_IMPL(256, 256, float, , s);
 }
 
 __attribute__((target("avx512f")))
-void distance_formula_3d_avx512f(size_t len, float* dst, float* arrayx, float* arrayy, float* arrayz, float x, float y, float z) {
+void distance_formula_3d_avx512f(size_t len, float* dst, const float* arrayx, const float* arrayy, const float* arrayz, float x, float y, float z) {
     DISTANCE_FORMULA_3D_AVX_IMPL(512, 512, float, , s);
 }
 
@@ -118,9 +118,9 @@ int arrayd_biteq(size_t len, const double* v1, const double* v2)
     return memcmp(v1, v2, sizeof(double) * len) == 0;
 }
 
-typedef void (*Distance_Formula_3d_Fn)(size_t, double*, double*, double*, double*, double, double, double);
+typedef void (*Distance_Formula_3d_Fn)(size_t, double*, const double*, const double*, const double*, double, double, double);
 
-void dispatch_fn_d(void* sv_fn, size_t len_array, double* dst_array_d, size_t argc_array_d, double** argvarrayd, size_t argc_scalar_d, double* argvscalard)
+void dispatch_fn_d(void* sv_fn, size_t len_array, double* dst_array_d, size_t argc_array_d, const double *const * argvarrayd, size_t argc_scalar_d, const double* argvscalard)
 {
     Distance_Formula_3d_Fn df3dfn = (Distance_Formula_3d_Fn)sv_fn;
     (void)argc_array_d;

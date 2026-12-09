@@ -153,7 +153,23 @@ struct UCAVX_Generated_Data_D {
     double data;
     int is_end_of_data;
 };
-typedef void (*UCAVX_Dispatch_Fn_D)(void* sv_fn, size_t len_array, double* dst_array_d, size_t argc_array_d, double** argv_array_d, size_t argc_scalar_d, double* argv_scalar_d);
+
+// Desc: A dispatch function should be defined by the user of ucavx in order to call into each of the sv_fns in ucavx_find_optimal_fn_d.
+// sv_fn: The scalar vector function to be cast to the right signature and called. sv_fn could be any of the 4 indeces of sv_fns from ucavx_find_optimal_fn_d.
+// len_array: The length of each array, including dst_array_d and every index of argv_array_d.
+// dst_array_d: The destination array that should have every double in range [0, len_array) set by sv_fn.
+// argc_array_d: The argument count of argv_array_d, indicating that argv_array_d can be indexed anywhere in range [0, argc_array_d) to obtain a valid array of doubles.
+// argv_array_d: The argument vector of arrays of doubles. Each array of doubles is valid in range [0, len_array). argv_array_d is also NULL terminated.
+// argc_scalar_d: The argument count of argv_scalar_d, indicating that argv_scalar_d can be indexed anywhere in range [0, argc_scalar_d) to obtain a valid array of doubles.
+// argv_scalar_d: The argument vector of scalars type double.
+typedef void (*UCAVX_Dispatch_Fn_D)(void* sv_fn, size_t len_array, double* dst_array_d, size_t argc_array_d, const double *const * argv_array_d, size_t argc_scalar_d, const double* argv_scalar_d);
+
+// Desc: A generator function should be defined by the user of ucavx in order to create the data for testing sv_fns in ucavx_find_optimal_fn_d.
+// returns: The generated data or end of data (eod).
+// array_idx: The index into whatever array we are working with or 0 if we are working with a scalar, depending on is_array_param. Eod must be returned at the same array_idx within each call to ucavx_find_optimal_fn_d (which calls this generator function until eod is returned for each param_idx with is_array_param true).
+// param_idx: The index into whatever array parameter or scalar parameter, depending on is_array_param.
+// is_array_param: Boolean indication as to whether or not we are generating one of the array parameters (true) or one of the scalar parameters (false). If it is a scalar parameter, the return must not be eod and array_idx will be 0.
+// generator_data: Optional, arbitrary data that is passed through from ucavx_find_optimal_fn_d.
 typedef struct UCAVX_Generated_Data_D (*UCAVX_Generator_Fn_D)(size_t array_idx, size_t param_idx, int is_array_param, void* generator_data);
 
 // FUNCTIONS
@@ -289,7 +305,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(e
 #endif
 
 // return - index of sv_fns that is optimal and consistent with the given scalar implementation according to enum UCAVX_Scalar_Vector_Index or a negative number on error according to enum UCAVX_Find_Optimal_Error.
-// sv_fns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index, each implementing the same functionality but with differing levels of avx utilized. Each index is nullable except index UCAVX_SVI_SCALAR (0).
+// sv_fns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index, each implementing the same functionality with the same function signature but with differing levels of avx utilized. Each index is nullable except index UCAVX_SVI_SCALAR (0).
 // dispatch_fn - dispatch function casts the given function ptr to whatever signature each sv_fns function has and calls it with the given parameters. See the typedef for UCAVX_Dispatch_Fn_D for more information.
 // num_arrays - the number of arrays of double necessary for a call to any index into sv_fns.
 // num_scalars - the number of scalars of double necessary for a call to any index into sv_fns.
@@ -394,7 +410,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns
         ret_val = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
         goto cleanup;
     }
-    dispatch_fn(sv_fns[(size_t)UCAVX_SVI_SCALAR], determined_array_size, dst_scalar_d, num_arrays, argv_array_d, num_scalars, argv_scalar_d);
+    dispatch_fn(sv_fns[(size_t)UCAVX_SVI_SCALAR], determined_array_size, dst_scalar_d, num_arrays, (const double *const *)argv_array_d, num_scalars, argv_scalar_d);
     dst_other_d = (double*)ucavx_internalhelper_alloc(sizeof(double) * determined_array_size);
     if (dst_other_d == NULL) {
         ret_val = (enum UCAVX_Scalar_Vector_Index)UCAVX_FOE_BAD_ALLOC;
@@ -402,7 +418,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns
     }
     for (i = (size_t)highest_cap; i > (size_t)UCAVX_SVI_SCALAR; i--) {
         if (sv_fns[i] == NULL) { continue; }
-        dispatch_fn(sv_fns[i], determined_array_size, dst_other_d, num_arrays, argv_array_d, num_scalars, argv_scalar_d);
+        dispatch_fn(sv_fns[i], determined_array_size, dst_other_d, num_arrays, (const double *const *)argv_array_d, num_scalars, argv_scalar_d);
         if (memcmp(dst_scalar_d, dst_other_d, sizeof(double) * determined_array_size) == 0) {
             ret_val = (enum UCAVX_Scalar_Vector_Index)i;
             goto cleanup;
