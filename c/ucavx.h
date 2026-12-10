@@ -21,7 +21,7 @@
 // enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(enum UCAVX_512_Flags* optional_512_flags_out)
 //     Uses the x86_64 cpuid instruction via intrinsics to determine what the highest avx capabilities are on this CPU.
 //
-// enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns[4], UCAVX_Dispatch_Fn_D dispatch_fn, size_t num_arrays, size_t num_scalars, UCAVX_Generator_Fn_D generator_fn, void* generator_data, enum UCAVX_512_Flags* optional_512_flags_required)
+// enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns[4], UCAVX_NONULL UCAVX_Dispatch_Fn_D dispatch_fn, size_t num_arrays, size_t num_scalars, UCAVX_NONULL UCAVX_Generator_Fn_D generator_fn, void* generator_data, enum UCAVX_512_Flags* optional_512_flags_required)
 //     Determines the optimal given function of some double-type-oriented algorithm that is implied to be consistent with the given scalar implementation using the given generator to create the test data.
 //
 // -- MACRO OPTIONS (all optional but usually UCAVX_COMPILE is desired in one translation unit) --
@@ -367,7 +367,7 @@ UCAVX_MAYBE_XSAVE UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highes
 // generator_fn: Generator function generates double values or indicates end of data according to the parameters given to it. See the typedef for UCAVX_Generator_Fn_D for more information.
 // generator_data: Generator data is an optional void pointer that gets passed to generator_fn every time it's called.
 // optional_512_flags_required: avx512 has various feature flags (see enum UCAVX_512_Flags), so if sv_fns[UCAVX_SVI_AVX512] requires special flags (beyond Foundation, which is guaranteed if avx512 is applicable), pass those flags in via this parameter. Otherwise, pass NULL. Note: The Foundation flag is required for avx512, so UCAVX_SVI_AVX512 will never be returned if the CPU doesn't have avx512f.
-UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns[4], UCAVX_Dispatch_Fn_D dispatch_fn, size_t num_arrays, size_t num_scalars, UCAVX_Generator_Fn_D generator_fn, void* generator_data, enum UCAVX_512_Flags* optional_512_flags_required)
+UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns[4], UCAVX_NONULL UCAVX_Dispatch_Fn_D dispatch_fn, size_t num_arrays, size_t num_scalars, UCAVX_NONULL UCAVX_Generator_Fn_D generator_fn, void* generator_data, enum UCAVX_512_Flags* optional_512_flags_required)
 #ifdef UCAVX_COMPILE
 {
     if (sv_fns[0] == NULL) {
