@@ -383,15 +383,22 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns
         if (highest_cap == UCAVX_SVI_AVX512 && ((actual_512_flags & (*optional_512_flags_required)) != actual_512_flags)) {
             // at least one required 512 flag doesn't exist on this cpu
             highest_cap = UCAVX_SVI_AVX256;
-            if (sv_fns[1] == NULL && sv_fns[2] == NULL) {
-                return UCAVX_SVI_SCALAR;
-            }
         }
     }
     else {
         highest_cap = ucavx_cpuid_highest_avx_capability(NULL);
     }
     if (highest_cap == UCAVX_SVI_SCALAR) {
+        return UCAVX_SVI_SCALAR;
+    }
+    int early_exit_all_available_fns_null = 1;
+    for (int i = (int)UCAVX_SVI_SCALAR + 1; i <= (int)highest_cap; i++) {
+        if (sv_fns[i]) {
+            early_exit_all_available_fns_null = 0;
+            break;
+        }
+    }
+    if (early_exit_all_available_fns_null) {
         return UCAVX_SVI_SCALAR;
     }
     size_t i;
