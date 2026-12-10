@@ -2,4 +2,9 @@
 
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
-(cd ${SCRIPT_DIR} && gcc -Wall -Wextra -I../../c -g main.c -lm)
+CC=$1
+if [[ -z "$CC" ]]; then
+    CC=gcc
+fi
+
+(cd ${SCRIPT_DIR} && $CC -Wall -Wextra -I../../c -g main.c -lm)
