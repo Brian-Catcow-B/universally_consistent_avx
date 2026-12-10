@@ -120,16 +120,10 @@ void dispatch_fn_d(void* sv_fn, size_t len_array, double* dst_array_d, size_t ar
     df3dfn(len_array, dst_array_d, argvarrayd[0], argvarrayd[1], argvarrayd[2], argvscalar_d[0], argvscalar_d[1], argvscalar_d[2]);
 }
 
-struct Generator_Data {
-    size_t prev_array_idx;
-};
-
 #define EOD_ARRAY_IDX 100000
 struct UCAVX_Generated_Data_D generator_fn_d(size_t array_idx, size_t param_idx, int is_array_param, void* generator_data)
 {
-    struct Generator_Data* gd = (struct Generator_Data*)generator_data;
-    assert(array_idx == 0 || gd->prev_array_idx + 1 == array_idx);
-    gd->prev_array_idx = array_idx;
+    (void)generator_data;
     struct UCAVX_Generated_Data_D dataout;
     dataout.is_end_of_data = (array_idx >= EOD_ARRAY_IDX);
     if (dataout.is_end_of_data) { return dataout; }
@@ -146,8 +140,7 @@ struct UCAVX_Generated_Data_D generator_fn_d(size_t array_idx, size_t param_idx,
 
 int main() {
     static void* fns_d[4] = {(void*)distance_formula_3d_scalar_d, (void*)distance_formula_3d_avx128_d, (void*)distance_formula_3d_avx256_d, (void*)distance_formula_3d_avx512_d};
-    struct Generator_Data gd = {0};
-    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, generator_fn_d, &gd, NULL);
+    enum UCAVX_Scalar_Vector_Index idx = ucavx_find_optimal_fn_d(fns_d, dispatch_fn_d, 3, 3, generator_fn_d, NULL, NULL);
     if (idx < 0) {
         printf("error: %s\n", ucavx_str_from_find_optimal_error((enum UCAVX_Find_Optimal_Error)idx));
         return 1;
