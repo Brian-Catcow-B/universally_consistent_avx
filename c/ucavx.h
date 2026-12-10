@@ -1,9 +1,9 @@
-// Universally Consistent AVX (UCAVX).
+// Universally Consistent AVX (UCAVX). NO WARRANTY. MIT-0 license. Copyright 2026 Brian Billman.
 
 // --- PLEASE LEAVE THIS SECTION UNTOUCHED ---
 // UCAVX comes with absolutely NO WARRENTY.
-// UCAVX comes with the MIT-0 license, copyright 2026 Brian Billman. https://opensource.org/license/mit-0
-// Originally written by Brian Billman.
+// UCAVX comes with the MIT-0 license. https://opensource.org/license/mit-0
+// Copyright 2026 Brian Billman.
 // Original repository at: github.com/brian-catcow-b/universally_consistent_avx
 // Do no evil.
 // --- END SECTION ---
@@ -65,8 +65,6 @@
 // UCAVX_FREE(ptr)
 //     Impl define fn-like(void* ptr). Specify implementation of free function.
 //     DEFAULT: free(ptr)
-//
-//
 
 #ifndef UCAVX_H
 #define UCAVX_H
@@ -74,6 +72,12 @@
 #define UCAVX_VERSION_MAJOR 0
 #define UCAVX_VERSION_MINOR 0
 #define UCAVX_VERSION_PATCH 0
+
+#define UCAVX_VERSION_LT(major, minor, patch) ((UCAVX_VERSION_MAJOR < major) || (UCAVX_VERSION_MAJOR == major && UCAVX_VERSION_MINOR < minor) || (UCAVX_VERSION_MAJOR == major && UCAVX_VERSION_MINOR == minor && UCAVX_VERSION_PATCH < patch))
+#define UCAVX_VERSION_GT(major, minor, patch) ((UCAVX_VERSION_MAJOR > major) || (UCAVX_VERSION_MAJOR == major && UCAVX_VERSION_MINOR > minor) || (UCAVX_VERSION_MAJOR == major && UCAVX_VERSION_MINOR == minor && UCAVX_VERSION_PATCH > patch))
+#define UCAVX_VERSION_LE(major, minor, patch) (!UCAVX_VERSION_GT(major, minor, patch))
+#define UCAVX_VERSION_GE(major, minor, patch) (!UCAVX_VERSION_LT(major, minor, patch))
+#define UCAVX_VERSION_EQ(major, minor, patch) ((UCAVX_VERSION_MAJOR == major && UCAVX_VERSION_MINOR == minor && UCAVX_VERISON_PATCH == patch))
 
 #ifndef UCAVX_NONULL
 #define UCAVX_NONULL
@@ -263,8 +267,8 @@ UCAVX_INLINE const char* ucavx_str_from_find_optimal_error(enum UCAVX_Find_Optim
 #endif
 
 // Desc: Utilize cpuid via intrinsics to determine the highest avx capability this CPU has.
-// returns - enumerator corresponding to the highest avx capability, if any.
-// optional_512_flags_out - can be NULL. If not NULL: value set to 0 if return is not UCAVX_SVI_AVX512 and set to the avx512 flags otherwise.
+// returns: Enumerator corresponding to the highest avx capability, if any.
+// optional_512_flags_out: Can be NULL. If not NULL: value set to 0 if return is not UCAVX_SVI_AVX512 and set to the avx512 flags otherwise.
 UCAVX_MAYBE_XSAVE UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(enum UCAVX_512_Flags* optional_512_flags_out)
 #ifdef UCAVX_COMPILE
 {
@@ -355,14 +359,14 @@ UCAVX_MAYBE_XSAVE UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highes
 #endif
 
 // Desc: Determines the optimal given function of some double-type-oriented algorithm that is implied to be consistent with the given scalar implementation using the given generator to create the test data.
-// return - index of sv_fns that is optimal and consistent with the given scalar implementation according to enum UCAVX_Scalar_Vector_Index or a negative number on error according to enum UCAVX_Find_Optimal_Error.
-// sv_fns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index, each implementing the same functionality with the same function signature but with differing levels of avx utilized. Each index is nullable except index UCAVX_SVI_SCALAR (0).
-// dispatch_fn - dispatch function casts the given function ptr to whatever signature each sv_fns function has and calls it with the given parameters. See the typedef for UCAVX_Dispatch_Fn_D for more information.
-// num_arrays - the number of arrays of double necessary for a call to any index into sv_fns.
-// num_scalars - the number of scalars of double necessary for a call to any index into sv_fns.
-// generator_fn - generator function generates double values or indicates end of data according to the parameters given to it. See the typedef for UCAVX_Generator_Fn_D for more information.
-// generator_data - generator data is an optional void pointer that gets passed to generator_fn every time it's called.
-// optional_512_flags_required - avx512 has various feature flags (see enum UCAVX_512_Flags), so if sv_fns[UCAVX_SVI_AVX512] requires special flags (beyond Foundation), pass those flags in via this parameter. Otherwise, pass NULL. Note: The Foundation flag is required for avx512, so UCAVX_SVI_AVX512 will never be returned if the CPU doesn't have avx512f.
+// return: Index of sv_fns that is optimal and consistent with the given scalar implementation according to enum UCAVX_Scalar_Vector_Index or a negative number on error according to enum UCAVX_Find_Optimal_Error.
+// sv_fns: Scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index, each implementing the same functionality with the same function signature but with differing levels of avx utilized. Each index is nullable except index UCAVX_SVI_SCALAR (0). This function will not call any sv_fns that are outside this CPU's scope of AVX capabilities, indicated by ucavx_cpuid_highest_avx_capability and the index into sv_fns.
+// dispatch_fn: Dispatch function casts the given function ptr to whatever signature each sv_fns function has and calls it with the given parameters. See the typedef for UCAVX_Dispatch_Fn_D for more information.
+// num_arrays: The number of arrays of double necessary for a call to any index into sv_fns.
+// num_scalars: The number of scalars of double necessary for a call to any index into sv_fns.
+// generator_fn: Generator function generates double values or indicates end of data according to the parameters given to it. See the typedef for UCAVX_Generator_Fn_D for more information.
+// generator_data: Generator data is an optional void pointer that gets passed to generator_fn every time it's called.
+// optional_512_flags_required: avx512 has various feature flags (see enum UCAVX_512_Flags), so if sv_fns[UCAVX_SVI_AVX512] requires special flags (beyond Foundation, which is guaranteed if avx512 is applicable), pass those flags in via this parameter. Otherwise, pass NULL. Note: The Foundation flag is required for avx512, so UCAVX_SVI_AVX512 will never be returned if the CPU doesn't have avx512f.
 UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns[4], UCAVX_Dispatch_Fn_D dispatch_fn, size_t num_arrays, size_t num_scalars, UCAVX_Generator_Fn_D generator_fn, void* generator_data, enum UCAVX_512_Flags* optional_512_flags_required)
 #ifdef UCAVX_COMPILE
 {
