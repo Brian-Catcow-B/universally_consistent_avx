@@ -7,4 +7,4 @@ if [[ -z "$CPP" ]]; then
     CPP=g++
 fi
 
-(cd ${SCRIPT_DIR} && $CPP -Wall -Wextra -I../../c -g main.cpp -lm)
+(cd ${SCRIPT_DIR} && $CPP $2 -Wall -Wextra -I../../c -g main.cpp -lm)
