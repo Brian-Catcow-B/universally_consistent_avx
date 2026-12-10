@@ -14,9 +14,11 @@ UCAVX seeks to remedy this by providing a way to quickly, dynamically determine 
 
 ### OS
 
-Windows, Linux.
+Linux.
 
-No testing on MacOS/OSX has been done. It may work, but no guarantees.
+Planned: Windows.
+
+Not planned but may work anyways: MacOS/OSX.
 
 ### Compiler
 
