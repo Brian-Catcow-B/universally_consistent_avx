@@ -8,15 +8,65 @@
 // Do no evil.
 // --- END SECTION ---
 
-// --- GENERAL DOCUMETATION ---
-// -- MACROS DECLARABLE BEFORE INCLUDING THIS HEADER --
-// UCAVX_COMPILE - Specify that this translation unit should compile UCAVX function definitions.
-//                 DEFAULT: Off.
-// UCAVX_INLINE - Specify that every UCAVX function be inlined with the default
-//                implementation being `__attribute__((always_inline)) static inline'.
-//                DEFAULT: Off.
-//                SEE ALSO: UCAVX_INLINE_IMPL_OVERRIDE.
-// UCAVX_INLINE_IMPL_OVERRIDE - define the implementation for inlining UCAVX functions.
+// --- DOCUMETATION ---
+//
+// -- FUNCTIONS (full descriptions available later in file before each function not marked basic here) --
+//
+// const char* ucavx_str_from_scalar_vector_index(enum UCAVX_Scalar_Vector_Index val)
+//     Basic conversion function.
+//
+// const char* ucavx_str_from_find_optimal_error(enum UCAVX_Find_Optimal_Error val)
+//     Basic conversion function.
+//
+// enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(enum UCAVX_512_Flags* optional_512_flags_out)
+//     Uses the x86_64 cpuid instruction via intrinsics to determine what the highest avx capabilities are on this CPU.
+//
+// enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns[4], UCAVX_Dispatch_Fn_D dispatch_fn, size_t num_arrays, size_t num_scalars, UCAVX_Generator_Fn_D generator_fn, void* generator_data, enum UCAVX_512_Flags* optional_512_flags_required)
+//     Determines the optimal given function of some double-type-oriented algorithm that is implied to be consistent with the given scalar implementation using the given generator to create the test data.
+//
+// -- MACRO OPTIONS (all optional but usually UCAVX_COMPILE is desired in one translation unit) --
+//
+// UCAVX_COMPILE
+//     Empty define. Specify that this translation unit should compile UCAVX function definitions.
+//     DEFAULT: Off.
+//
+// UCAVX_INLINE
+//     Empty define. Specify that every UCAVX function be inlined with the default implementation being __attribute__((always_inline)) static inline.
+//     DEFAULT: Off.
+//     SEE ALSO: UCAVX_INLINE_IMPL_OVERRIDE.
+//
+// UCAVX_INLINE_IMPL_OVERRIDE
+//     Impl define. Define the implementation for inlining UCAVX functions.
+//
+// UCAVX_NONULL
+//     Impl define. Specify what should be given before a pointer argument.
+//     DEFAULT: Empty.
+//
+// UCAVX_INITIAL_ALLOC_SIZE
+//     Impl define (integer literal). Specify what the initial allocation size should be.
+//     DEFAULT: 4096.
+//
+// UCAVX_MAX_REALLOC_SIZE_JUMP_BYTES
+//     Impl define (integer literal). Specify the max number of bytes to increase an allocation by with one realloc call.
+//     DEFAULT: 100MB.
+//
+// UCAVX_ALLOC(len)
+//     Impl define fn-like(size_t len). Specify implementation of allocation function.
+//     DEFAULT: malloc(len)
+//
+// UCAVX_REALLOC(ptr, newlen)
+//     Impl define fn-like(void* ptr, size_t newlen). Specify implementation of re-allocation function.
+//     DEFAULT: realloc(ptr, newlen).
+//     SEE ALSO: UCAVX_NO_REALLOC.
+//
+// UCAVX_NO_REALLOC
+//     Empty define. Specify that no realloc function is to be used, and that instead we use UCAVX_ALLOC, memmove, and UCAVX_FREE.
+//
+// UCAVX_FREE(ptr)
+//     Impl define fn-like(void* ptr). Specify implementation of free function.
+//     DEFAULT: free(ptr)
+//
+//
 
 #ifndef UCAVX_H
 #define UCAVX_H
@@ -24,14 +74,6 @@
 #define UCAVX_VERSION_MAJOR 0
 #define UCAVX_VERSION_MINOR 0
 #define UCAVX_VERSION_PATCH 0
-
-//#ifndef UCAVX_EXTERN
-//#ifdef __cplusplus
-//#define UCAVX_EXTERN extern "C"
-//#else
-//#define UCAVX_EXTERN extern
-//#endif
-//#endif // UCAVX_EXTERN
 
 #ifndef UCAVX_NONULL
 #define UCAVX_NONULL
@@ -50,11 +92,13 @@
 #endif // UCAVX_INLINE
 
 #include <stdint.h>
+#ifdef UCAVX_COMPILE
 #include <string.h>
 #include <immintrin.h>
+#endif
 
-#ifndef UCAVX_ALLOC_SIZE
-#define UCAVX_ALLOC_SIZE 4096
+#ifndef UCAVX_INITIAL_ALLOC_SIZE
+#define UCAVX_INITIAL_ALLOC_SIZE 4096
 #endif
 
 #ifndef UCAVX_MAX_REALLOC_SIZE_JUMP_BYTES
@@ -213,9 +257,15 @@ UCAVX_INLINE const char* ucavx_str_from_find_optimal_error(enum UCAVX_Find_Optim
 #endif
 
 #if defined(__GNUC__) || defined(__clang__)
-__attribute__((target("xsave")))
+#define UCAVX_MAYBE_XSAVE __attribute__((target("xsave")))
+#else
+#define UCAVX_MAYBE_XSAVE
 #endif
-UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(enum UCAVX_512_Flags* optional_512_flags_out)
+
+// Desc: Utilize cpuid via intrinsics to determine the highest avx capability this CPU has.
+// returns - enumerator corresponding to the highest avx capability, if any.
+// optional_512_flags_out - can be NULL. If not NULL: value set to 0 if return is not UCAVX_SVI_AVX512 and set to the avx512 flags otherwise.
+UCAVX_MAYBE_XSAVE UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(enum UCAVX_512_Flags* optional_512_flags_out)
 #ifdef UCAVX_COMPILE
 {
     enum UCAVX_Scalar_Vector_Index ret_val = UCAVX_SVI_SCALAR;
@@ -304,6 +354,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_cpuid_highest_avx_capability(e
 ;
 #endif
 
+// Desc: Determines the optimal given function of some double-type-oriented algorithm that is implied to be consistent with the given scalar implementation using the given generator to create the test data.
 // return - index of sv_fns that is optimal and consistent with the given scalar implementation according to enum UCAVX_Scalar_Vector_Index or a negative number on error according to enum UCAVX_Find_Optimal_Error.
 // sv_fns - scalar vector functions with indeces correlating to enum UCAVX_Scalar_Vector_Index, each implementing the same functionality with the same function signature but with differing levels of avx utilized. Each index is nullable except index UCAVX_SVI_SCALAR (0).
 // dispatch_fn - dispatch function casts the given function ptr to whatever signature each sv_fns function has and calls it with the given parameters. See the typedef for UCAVX_Dispatch_Fn_D for more information.
@@ -343,7 +394,7 @@ UCAVX_INLINE enum UCAVX_Scalar_Vector_Index ucavx_find_optimal_fn_d(void* sv_fns
     size_t param_idx;
     struct UCAVX_Generated_Data_D gen_data;
     enum UCAVX_Scalar_Vector_Index ret_val;
-    size_t current_alloc_size = UCAVX_ALLOC_SIZE;
+    size_t current_alloc_size = UCAVX_INITIAL_ALLOC_SIZE;
     double** argv_array_d = (double**)ucavx_internalhelper_alloc((num_arrays + 1) * sizeof(double*));
     double* argv_scalar_d = NULL;
     double* dst_scalar_d = NULL;
