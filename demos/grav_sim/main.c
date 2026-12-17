@@ -59,9 +59,9 @@ typedef struct {
     double mass;
 } planet_t;
 void planet_combine(planet_t* dst, planet_t* src) {
-    dst->x = (src->x + dst->x) / 2;
-    dst->y = (src->y + dst->y) / 2;
     double sum_mass = dst->mass + src->mass;
+    dst->x = (dst->x * dst->mass + src->x * src->mass) / sum_mass;
+    dst->y = (dst->y * dst->mass + src->y * src->mass) / sum_mass;
     dst->vel_x = (dst->vel_x * dst->mass + src->vel_x * src->mass) / sum_mass;
     dst->vel_y = (dst->vel_y * dst->mass + src->vel_y * src->mass) / sum_mass;
     dst->mass = sum_mass;
@@ -91,7 +91,7 @@ ARRAY_DEF(double, planet_vel_x_soa_t);
 ARRAY_DEF(double, planet_vel_y_soa_t);
 ARRAY_DEF(double, planet_mass_soa_t);
 
-#define NUM_PLANETS 100
+#define NUM_PLANETS 30
 
 int main(void) {
     srand(time(NULL));
