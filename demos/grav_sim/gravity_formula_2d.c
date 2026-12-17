@@ -2,11 +2,15 @@
 
 #include <math.h>
 
+void gravity_formula_2d_individual_d(double* f_x, double* f_y, double this_x, double this_y, double this_m, double other_x, double other_y, double other_m) {
+    double diff_x = other_x - this_x;
+    double diff_y = other_y - this_y;
+    double r = sqrt(diff_x * diff_x + diff_y * diff_y);
+    *f_x = (GRAVITY_FORMULA_G_CONSTANT * this_m * other_m * diff_x) / (r * r * r);
+    *f_y = (GRAVITY_FORMULA_G_CONSTANT * this_m * other_m * diff_y) / (r * r * r);
+}
+
 void gravity_formula_2d_scalar_d(size_t len, size_t this_idx, double* dst, const double* array_x, const double* array_y, const double* array_mass) {
-    // goal: put F_x in dst[0] and F_y in dst[1] where F_x is the
-    // sum of all forces in the x direction on this and
-    // F_y is the sum of all forces in the y direction on this
-    // good luck
     double sum_f_x = 0.0;
     double sum_f_y = 0.0;
     double this_x = array_x[this_idx];

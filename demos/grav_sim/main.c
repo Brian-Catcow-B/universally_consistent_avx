@@ -1,12 +1,23 @@
 #include <raylib.h>
 
-#include <stdint.h>
+#include <assert.h>
 #include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
+
+#include "gravity_formula_2d.h"
+#include "distance_formula_2d.h"
 
 void draw_planet(double x, double y, double mass) {
-    DrawCircle((float)x, (float)y, (float)sqrt(mass), LIGHTGRAY);
+    DrawCircle((float)x + 105, (float)y + 105, (float)sqrt(mass), LIGHTGRAY);
 }
+
+#define SIM_MIN_X (-100.0)
+#define SIM_MAX_X (100.0)
+#define SIM_MIN_Y (-100.0)
+#define SIM_MAX_Y (100.0)
 
 #define ARRAY_DEF(type, name) \
     typedef struct { \
@@ -17,7 +28,7 @@ void draw_planet(double x, double y, double mass) {
 #define ARRAY_DEFAULT_CAP 4096
 #define ARRAY_MAX_CAP_JUMP (100 * 1024 * 1024)
 #define ARRAY_INIT(array_var) \
-    array_var.buf = malloc(sizeof(*array_var.buf) * cap); \
+    array_var.buf = malloc(sizeof(*array_var.buf) * ARRAY_DEFAULT_CAP); \
     array_var.len = 0; \
     array_var.cap = ARRAY_DEFAULT_CAP
 #define ARRAY_INIT_CAP(array_var, cap) \
@@ -36,11 +47,71 @@ void draw_planet(double x, double y, double mass) {
         memmove(array_var.buf + erase_idx, array_var.buf + erase_idx + 1, sizeof(*array_var.buf) * (array_var.len - erase_idx - 1)); \
     } \
     array_var.len--
-#define ARRAY_FREE(array_var, erase_idx) \
+#define ARRAY_FREE(array_var) \
     free(array_var.buf); \
     array_var.buf = NULL
 
+typedef struct {
+    double x;
+    double y;
+    double vel_x;
+    double vel_y;
+    double mass;
+} planet_t;
+double rand_double(double min, double max) {
+    return ((double)rand() / RAND_MAX) * (max - min) + min;
+}
+void planet_randomize_parts_verbose(double min_x, double max_x, double min_y, double max_y, double min_vel_x, double max_vel_x, double min_vel_y, double max_vel_y, double min_mass, double max_mass, double* x, double* y, double* vel_x, double* vel_y, double* mass) {
+    *x = rand_double(min_x, max_x);
+    *y = rand_double(min_y, max_y);
+    *vel_x = rand_double(min_vel_x, max_vel_x);
+    *vel_y = rand_double(min_vel_y, max_vel_y);
+    *mass = rand_double(min_mass, max_mass);
+}
+void planet_randomize_parts(double* x, double* y, double* vel_x, double* vel_y, double* mass) {
+    planet_randomize_parts_verbose(SIM_MIN_X, SIM_MAX_X, SIM_MIN_Y, SIM_MAX_Y, -7, 7, -7, 7, 10, 20, x, y, vel_x, vel_y, mass);
+}
+void planet_randomize(planet_t* self) {
+    planet_randomize_parts(&self->x, &self->y, &self->vel_x, &self->vel_y, &self->mass);
+}
+
+ARRAY_DEF(planet_t, planet_aos_t);
+
+ARRAY_DEF(double, planet_x_soa_t);
+ARRAY_DEF(double, planet_y_soa_t);
+ARRAY_DEF(double, planet_vel_x_soa_t);
+ARRAY_DEF(double, planet_vel_y_soa_t);
+ARRAY_DEF(double, planet_mass_soa_t);
+
+#define NUM_PLANETS 100
+
 int main(void) {
+    srand(time(NULL));
+
+    // grav_sim vars
+
+    planet_aos_t planet_aos;
+    ARRAY_INIT(planet_aos);
+    for (size_t i = 0; i < NUM_PLANETS; i++) {
+        planet_t random_planet;
+        planet_randomize(&random_planet);
+        ARRAY_PUSH_BACK(planet_aos, random_planet);
+    }
+    assert(planet_aos.len == NUM_PLANETS);
+
+    //planet_x_soa_t planet_x_soa;
+    //planet_y_soa_t planet_y_soa;
+    //planet_vel_x_soa_t planet_vel_x_soa;
+    //planet_vel_y_soa_t planet_vel_y_soa;
+    //planet_mass_soa_t planet_mass_soa;
+    //ARRAY_INIT(planet_x_soa);
+    //ARRAY_INIT(planet_y_soa);
+    //ARRAY_INIT(planet_vel_x_soa);
+    //ARRAY_INIT(planet_vel_y_soa);
+    //ARRAY_INIT(planet_mass_soa);
+
+    // raylib vars
+
     int window_width = 800;
     int window_height = 600;
     double window_width_f = (double)window_width;
@@ -73,16 +144,42 @@ int main(void) {
 
         // UPDATE
 
-        // INIT DRAW OBJECTS
-        Rectangle border = {(float)border_x_pos, (float)border_y_pos, (float)border_width, (float)border_height};
+        // determine vel_x and vel_y based on gravity calculations
+        for (size_t i = 0; i < planet_aos.len; i++) {
+            double sum_f_x = 0;
+            double sum_f_y = 0;
+            for (size_t j = 0; j < planet_aos.len; j++) {
+                if (i == j) { continue; }
+                double f_x;
+                double f_y;
+                gravity_formula_2d_individual_d(&f_x, &f_y, planet_aos.buf[i].x, planet_aos.buf[i].y, planet_aos.buf[i].mass, planet_aos.buf[j].x, planet_aos.buf[j].y, planet_aos.buf[j].mass);
+                sum_f_x += f_x;
+                sum_f_y += f_y;
+            }
+            planet_aos.buf[i].vel_x += sum_f_x / planet_aos.buf[i].mass;
+            planet_aos.buf[i].vel_y += sum_f_y / planet_aos.buf[i].mass;
+        }
+        // apply vel_x and vel_y
+        for (size_t i = 0; i < planet_aos.len; i++) {
+            planet_aos.buf[i].x += planet_aos.buf[i].vel_x / fps;
+            planet_aos.buf[i].y += planet_aos.buf[i].vel_y / fps;
+        }
 
         // DRAW
+
         ClearBackground(BLACK);
-        //void DrawCircle(int centerX, int centerY, float radius, Color color);
-        DrawRectangleLinesEx(border, 3, GREEN);
-        draw_planet(400, 300, 10000);
+        for (size_t i = 0; i < planet_aos.len; i++) {
+            draw_planet(planet_aos.buf[i].x, planet_aos.buf[i].y, planet_aos.buf[i].mass);
+        }
         EndDrawing();
     }
+    ARRAY_FREE(planet_aos);
+
+    //ARRAY_FREE(planet_x_soa);
+    //ARRAY_FREE(planet_y_soa);
+    //ARRAY_FREE(planet_vel_x_soa);
+    //ARRAY_FREE(planet_vel_y_soa);
+    //ARRAY_FREE(planet_mass_soa);
 
     CloseWindow();
     return 0;
