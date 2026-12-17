@@ -156,8 +156,9 @@ int main(void) {
         for (size_t i = 0; i < planet_aos.len; i++) {
             for (size_t j = i + 1; j < planet_aos.len; j++) {
                 double distance = distance_formula_2d_individual_d(planet_aos.buf[i].x, planet_aos.buf[i].y, planet_aos.buf[j].x, planet_aos.buf[j].y);
+                double sqrt_sum_mass = sqrt(planet_aos.buf[i].mass + planet_aos.buf[j].mass);
                 // TODO: base this on sum of mass or something
-                if (distance < 1) {
+                if (distance / sqrt_sum_mass < 1) {
                     planet_combine(&planet_aos.buf[i], &planet_aos.buf[j]);
                     ARRAY_ERASE(planet_aos, j);
                     j--;
