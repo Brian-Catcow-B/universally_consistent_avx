@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+double distance_formula_2d_individual_d(double x1, double y1, double x2, double y2);
+
 void distance_formula_2d_scalar_d(size_t len, double* dst, const double* array_x, const double* array_y, double x, double y);
 
 __attribute__((target("avx")))

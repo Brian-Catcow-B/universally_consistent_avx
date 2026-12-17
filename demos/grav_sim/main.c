@@ -58,6 +58,14 @@ typedef struct {
     double vel_y;
     double mass;
 } planet_t;
+void planet_combine(planet_t* dst, planet_t* src) {
+    dst->x = (src->x + dst->x) / 2;
+    dst->y = (src->y + dst->y) / 2;
+    double sum_mass = dst->mass + src->mass;
+    dst->vel_x = (dst->vel_x * dst->mass + src->vel_x * src->mass) / sum_mass;
+    dst->vel_y = (dst->vel_y * dst->mass + src->vel_y * src->mass) / sum_mass;
+    dst->mass = sum_mass;
+}
 double rand_double(double min, double max) {
     return ((double)rand() / RAND_MAX) * (max - min) + min;
 }
@@ -144,6 +152,18 @@ int main(void) {
 
         // UPDATE
 
+        // combine close planets
+        for (size_t i = 0; i < planet_aos.len; i++) {
+            for (size_t j = i + 1; j < planet_aos.len; j++) {
+                double distance = distance_formula_2d_individual_d(planet_aos.buf[i].x, planet_aos.buf[i].y, planet_aos.buf[j].x, planet_aos.buf[j].y);
+                // TODO: base this on sum of mass or something
+                if (distance < 1) {
+                    planet_combine(&planet_aos.buf[i], &planet_aos.buf[j]);
+                    ARRAY_ERASE(planet_aos, j);
+                    j--;
+                }
+            }
+        }
         // determine vel_x and vel_y based on gravity calculations
         for (size_t i = 0; i < planet_aos.len; i++) {
             double sum_f_x = 0;

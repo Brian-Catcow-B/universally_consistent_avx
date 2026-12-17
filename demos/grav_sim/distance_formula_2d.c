@@ -3,6 +3,12 @@
 #include <immintrin.h>
 #include <math.h>
 
+double distance_formula_2d_individual_d(double x1, double y1, double x2, double y2) {
+    double x_diff = x1 - x2;
+    double y_diff = y1 - y2;
+    return sqrt(x_diff * x_diff + y_diff * y_diff);
+}
+
 // expects the following to be in scope: size_t len, double* dst, const double* array_x, const double* array_y, double x, double y
 #define DISTANCE_FORMULA_2D_AVX_IMPL(maybe_num_avx_bits, num_avx_bits, type, maybe_type_short, type_short) \
     const size_t types_per_vector_register = (num_avx_bits/8)/sizeof(type); \
