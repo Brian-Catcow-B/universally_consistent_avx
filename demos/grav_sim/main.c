@@ -10,8 +10,18 @@
 #include "gravity_formula_2d.h"
 #include "distance_formula_2d.h"
 
-void draw_planet(double x, double y, double mass) {
-    DrawCircle((float)x + 105, (float)y + 105, (float)sqrt(mass), LIGHTGRAY);
+typedef struct {
+    double x_shift_before;
+    double y_shift_before;
+    double scale;
+    double x_shift_after;
+    double y_shift_after;
+} planet_draw_hint_t;
+
+void draw_planet(const planet_draw_hint_t* draw_hint, double x, double y, double mass) {
+    double draw_x = (x + draw_hint->x_shift_before) * draw_hint->scale + draw_hint->x_shift_after;
+    double draw_y = (y + draw_hint->y_shift_before) * draw_hint->scale + draw_hint->y_shift_after;
+    DrawCircle(draw_x, draw_y, (float)sqrt(mass), LIGHTGRAY);
 }
 
 #define SIM_MIN_X (-100.0)
@@ -77,7 +87,10 @@ void planet_randomize_parts_verbose(double min_x, double max_x, double min_y, do
     *mass = rand_double(min_mass, max_mass);
 }
 void planet_randomize_parts(double* x, double* y, double* vel_x, double* vel_y, double* mass) {
-    planet_randomize_parts_verbose(SIM_MIN_X, SIM_MAX_X, SIM_MIN_Y, SIM_MAX_Y, -7, 7, -7, 7, 10, 20, x, y, vel_x, vel_y, mass);
+    const double MAX_RAND_VEL = 50;
+    const double MIN_RAND_MASS = 0.3;
+    const double MAX_RAND_MASS = 2;
+    planet_randomize_parts_verbose(SIM_MIN_X, SIM_MAX_X, SIM_MIN_Y, SIM_MAX_Y, -MAX_RAND_VEL, MAX_RAND_VEL, -MAX_RAND_VEL, MAX_RAND_VEL, MIN_RAND_MASS, MAX_RAND_MASS, x, y, vel_x, vel_y, mass);
 }
 void planet_randomize(planet_t* self) {
     planet_randomize_parts(&self->x, &self->y, &self->vel_x, &self->vel_y, &self->mass);
@@ -85,13 +98,39 @@ void planet_randomize(planet_t* self) {
 
 ARRAY_DEF(planet_t, planet_aos_t);
 
+void fill_planet_draw_hint(planet_draw_hint_t* draw_hint, const planet_aos_t* planet_array, float screen_width, float screen_height) {
+    const double target_draw_square_size = (screen_width > screen_height) ? screen_height : screen_width;
+    const double target_draw_x_ul = (screen_width > screen_height) ? screen_width - screen_height : 0;
+    const double target_draw_y_ul = 0;
+    double min_x = 0;
+    double max_x = 0;
+    double min_y = 0;
+    double max_y = 0;
+    for (size_t i = 0; i < planet_array->len; i++) {
+        double p_x = planet_array->buf[i].x;
+        double p_y = planet_array->buf[i].y;
+        min_x = (p_x < min_x) ? p_x : min_x;
+        max_x = (p_x > max_x) ? p_x : max_x;
+        min_y = (p_y < min_y) ? p_y : min_y;
+        max_y = (p_y > max_y) ? p_y : max_y;
+    }
+    double x_range = max_x - min_x;
+    double y_range = max_y - min_y;
+    double larger_range = (x_range > y_range) ? x_range : y_range;
+    draw_hint->x_shift_before = -1.0 * min_x;
+    draw_hint->y_shift_before = -1.0 * min_y;
+    draw_hint->scale = target_draw_square_size / larger_range;
+    draw_hint->x_shift_after = target_draw_x_ul - (min_x / larger_range);
+    draw_hint->y_shift_after = target_draw_y_ul - (min_y / larger_range);
+}
+
 ARRAY_DEF(double, planet_x_soa_t);
 ARRAY_DEF(double, planet_y_soa_t);
 ARRAY_DEF(double, planet_vel_x_soa_t);
 ARRAY_DEF(double, planet_vel_y_soa_t);
 ARRAY_DEF(double, planet_mass_soa_t);
 
-#define NUM_PLANETS 30
+#define NUM_PLANETS 300
 
 int main(void) {
     srand(time(NULL));
@@ -105,6 +144,9 @@ int main(void) {
         planet_randomize(&random_planet);
         ARRAY_PUSH_BACK(planet_aos, random_planet);
     }
+    planet_aos.buf[0].mass += 100;
+    planet_aos.buf[0].vel_x /= 10;
+    planet_aos.buf[0].vel_y /= 10;
     assert(planet_aos.len == NUM_PLANETS);
 
     //planet_x_soa_t planet_x_soa;
@@ -117,6 +159,8 @@ int main(void) {
     //ARRAY_INIT(planet_vel_x_soa);
     //ARRAY_INIT(planet_vel_y_soa);
     //ARRAY_INIT(planet_mass_soa);
+
+    planet_draw_hint_t planet_draw_hint;
 
     // raylib vars
 
@@ -131,7 +175,7 @@ int main(void) {
     double border_y_pos = (window_height_f - border_height) / 2;
 
     const int fps = 60;
-    InitWindow(window_width, window_height, "Game");
+    InitWindow(window_width, window_height, "grav_sim");
     SetTargetFPS(fps);
 
     while(!WindowShouldClose())
@@ -188,9 +232,10 @@ int main(void) {
 
         // DRAW
 
+        fill_planet_draw_hint(&planet_draw_hint, &planet_aos, window_width, window_height);
         ClearBackground(BLACK);
         for (size_t i = 0; i < planet_aos.len; i++) {
-            draw_planet(planet_aos.buf[i].x, planet_aos.buf[i].y, planet_aos.buf[i].mass);
+            draw_planet(&planet_draw_hint, planet_aos.buf[i].x, planet_aos.buf[i].y, planet_aos.buf[i].mass);
         }
         EndDrawing();
     }

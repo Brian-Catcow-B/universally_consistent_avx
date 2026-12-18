@@ -3,7 +3,7 @@
 
 #include <stddef.h>
 
-#define GRAVITY_FORMULA_G_CONSTANT 0.6
+#define GRAVITY_FORMULA_G_CONSTANT 10
 
 // each fn here sets index 0 of dst to f_x, the sum of forces in the x direction, and sets index 1 of dst to f_y, the sum of forces in the y direction, each applied to the entry at this_idx.
 
