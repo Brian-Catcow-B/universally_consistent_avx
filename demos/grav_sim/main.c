@@ -21,13 +21,15 @@ typedef struct {
 void draw_planet(const planet_draw_hint_t* draw_hint, double x, double y, double mass) {
     double draw_x = (x + draw_hint->x_shift_before) * draw_hint->scale + draw_hint->x_shift_after;
     double draw_y = (y + draw_hint->y_shift_before) * draw_hint->scale + draw_hint->y_shift_after;
-    DrawCircle(draw_x, draw_y, (float)sqrt(mass), LIGHTGRAY);
+    double draw_r = sqrt(mass) * draw_hint->scale;
+    if (draw_r < 1) { draw_r = 1; }
+    DrawCircle(draw_x, draw_y, draw_r, LIGHTGRAY);
 }
 
-#define SIM_MIN_X (-100.0)
-#define SIM_MAX_X (100.0)
-#define SIM_MIN_Y (-100.0)
-#define SIM_MAX_Y (100.0)
+#define MIN_X_SPAWN (-100.0)
+#define MAX_X_SPAWN (100.0)
+#define MIN_Y_SPAWN (-100.0)
+#define MAX_Y_SPAWN (100.0)
 
 #define ARRAY_DEF(type, name) \
     typedef struct { \
@@ -90,7 +92,7 @@ void planet_randomize_parts(double* x, double* y, double* vel_x, double* vel_y, 
     const double MAX_RAND_VEL = 50;
     const double MIN_RAND_MASS = 0.3;
     const double MAX_RAND_MASS = 2;
-    planet_randomize_parts_verbose(SIM_MIN_X, SIM_MAX_X, SIM_MIN_Y, SIM_MAX_Y, -MAX_RAND_VEL, MAX_RAND_VEL, -MAX_RAND_VEL, MAX_RAND_VEL, MIN_RAND_MASS, MAX_RAND_MASS, x, y, vel_x, vel_y, mass);
+    planet_randomize_parts_verbose(MIN_X_SPAWN, MAX_X_SPAWN, MIN_Y_SPAWN, MAX_Y_SPAWN, -MAX_RAND_VEL, MAX_RAND_VEL, -MAX_RAND_VEL, MAX_RAND_VEL, MIN_RAND_MASS, MAX_RAND_MASS, x, y, vel_x, vel_y, mass);
 }
 void planet_randomize(planet_t* self) {
     planet_randomize_parts(&self->x, &self->y, &self->vel_x, &self->vel_y, &self->mass);
@@ -98,10 +100,37 @@ void planet_randomize(planet_t* self) {
 
 ARRAY_DEF(planet_t, planet_aos_t);
 
-void fill_planet_draw_hint(planet_draw_hint_t* draw_hint, const planet_aos_t* planet_array, float screen_width, float screen_height) {
+#define PLANET_DRAW_SQUARE_BEZEL 10
+#define PLANET_DRAW_RANGE_EPSILON 40
+
+void init_planet_draw_hint(planet_draw_hint_t* draw_hint, float screen_width, float screen_height) {
+    screen_width -= 2 * PLANET_DRAW_SQUARE_BEZEL;
+    screen_height -= 2 * PLANET_DRAW_SQUARE_BEZEL;
     const double target_draw_square_size = (screen_width > screen_height) ? screen_height : screen_width;
-    const double target_draw_x_ul = (screen_width > screen_height) ? screen_width - screen_height : 0;
-    const double target_draw_y_ul = 0;
+    const double target_draw_x_ul = (screen_width > screen_height) ? screen_width - screen_height + PLANET_DRAW_SQUARE_BEZEL : PLANET_DRAW_SQUARE_BEZEL;
+    const double target_draw_y_ul = PLANET_DRAW_SQUARE_BEZEL;
+    double min_x = MIN_X_SPAWN - PLANET_DRAW_RANGE_EPSILON;
+    double max_x = MAX_X_SPAWN + PLANET_DRAW_RANGE_EPSILON;
+    double min_y = MIN_Y_SPAWN - PLANET_DRAW_RANGE_EPSILON;
+    double max_y = MAX_Y_SPAWN + PLANET_DRAW_RANGE_EPSILON;
+    double x_range = max_x - min_x;
+    double y_range = max_y - min_y;
+    double larger_range = (x_range > y_range) ? x_range : y_range;
+    draw_hint->x_shift_before = -1.0 * min_x;
+    draw_hint->y_shift_before = -1.0 * min_y;
+    draw_hint->scale = target_draw_square_size / larger_range;
+    if (larger_range < 50) {
+        larger_range = 50;
+    }
+    draw_hint->x_shift_after = target_draw_x_ul - (min_x / larger_range);
+    draw_hint->y_shift_after = target_draw_y_ul - (min_y / larger_range);
+}
+void update_planet_draw_hint(planet_draw_hint_t* draw_hint, const planet_aos_t* planet_array, float screen_width, float screen_height) {
+    screen_width -= 2 * PLANET_DRAW_SQUARE_BEZEL;
+    screen_height -= 2 * PLANET_DRAW_SQUARE_BEZEL;
+    const double target_draw_square_size = (screen_width > screen_height) ? screen_height : screen_width;
+    const double target_draw_x_ul = (screen_width > screen_height) ? screen_width - screen_height + PLANET_DRAW_SQUARE_BEZEL : PLANET_DRAW_SQUARE_BEZEL;
+    const double target_draw_y_ul = PLANET_DRAW_SQUARE_BEZEL;
     double min_x = 0;
     double max_x = 0;
     double min_y = 0;
@@ -114,6 +143,10 @@ void fill_planet_draw_hint(planet_draw_hint_t* draw_hint, const planet_aos_t* pl
         min_y = (p_y < min_y) ? p_y : min_y;
         max_y = (p_y > max_y) ? p_y : max_y;
     }
+    min_x -= PLANET_DRAW_RANGE_EPSILON;
+    max_x += PLANET_DRAW_RANGE_EPSILON;
+    min_y -= PLANET_DRAW_RANGE_EPSILON;
+    max_y += PLANET_DRAW_RANGE_EPSILON;
     double x_range = max_x - min_x;
     double y_range = max_y - min_y;
     double larger_range = (x_range > y_range) ? x_range : y_range;
@@ -177,6 +210,7 @@ int main(void) {
     const int fps = 60;
     InitWindow(window_width, window_height, "grav_sim");
     SetTargetFPS(fps);
+    init_planet_draw_hint(&planet_draw_hint, window_width, window_height);
 
     while(!WindowShouldClose())
     {
@@ -232,7 +266,7 @@ int main(void) {
 
         // DRAW
 
-        fill_planet_draw_hint(&planet_draw_hint, &planet_aos, window_width, window_height);
+        update_planet_draw_hint(&planet_draw_hint, &planet_aos, window_width, window_height);
         ClearBackground(BLACK);
         for (size_t i = 0; i < planet_aos.len; i++) {
             draw_planet(&planet_draw_hint, planet_aos.buf[i].x, planet_aos.buf[i].y, planet_aos.buf[i].mass);
